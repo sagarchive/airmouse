@@ -502,7 +502,7 @@ class Builder(
         guide.add(k.label("Gesture guide", 16f, 600), w = 0, weight = 1f)
         guide.add(k.icon(R.drawable.ic_chevron_right), w = 20, h = 20)
         list.addRow(guide)
-        list.add(k.label("AirMouse 0.2 · works offline · no account", 13f, 400, p.mut).apply { setPadding(dp(24), dp(16), dp(24), dp(16)) })
+        list.add(k.label("AirMouse 1.0 · works offline · no account", 13f, 400, p.mut).apply { setPadding(dp(24), dp(16), dp(24), dp(16)) })
 
         bind { s ->
             name.put(s.computerName)

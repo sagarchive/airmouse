@@ -18,3 +18,7 @@ __pycache__/
 
 # Phone screenshots: show device names and personal status-bar icons
 docs/screens/
+
+# Release signing: never commit
+android/release.jks
+android/keystore.properties
