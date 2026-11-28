@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/modernist-890597db-19d5-4e15-9960-825cc4e0ee3f/styles.css">
+<script src="_ds/modernist-890597db-19d5-4e15-9960-825cc4e0ee3f/_ds_bundle.js"></script>
+<style>@keyframes amBlink{50%{opacity:.15}}@keyframes amSlide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}</style>
+</helmet>
+<div style="{{ rootStyle }}">
+  <div style="height:32px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;font-weight:600;color:var(--ink)">
+    <span>9:41</span>
+    <span style="display:flex;gap:8px;align-items:center">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m7 7 10 10-5 5V2l5 5L7 17"></path></svg>
+      <span style="width:22px;height:11px;border:2px solid currentColor;display:flex;padding:1px"><span style="width:70%;background:currentColor"></span></span>
+    </span>
+  </div>
+
+  <div style="flex:1;min-height:0;display:flex;flex-direction:column;position:relative">
+
+    <sc-if value="{{ is.onboard }}" hint-placeholder-val="{{ false }}">
+      <div style="flex:1;display:flex;flex-direction:column;padding:48px 24px 24px">
+        <div style="align-self:center;width:72px;height:72px;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;color:var(--acc)"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 7 10 10-5 5V2l5 5L7 17"></path></svg></div>
+        <div style="margin-top:24px;text-align:center;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--accInk)">AirMouse</div>
+        <h1 style="font-size:44px;line-height:1;margin:12px 0 0;letter-spacing:-.025em;color:var(--ink);text-align:center">Your phone,<br>as a mouse.</h1>
+        <p style="font-size:16px;line-height:1.5;margin:20px auto 0;color:var(--mut);max-width:320px;text-wrap:pretty;text-align:center">Pairs as a standard Bluetooth mouse and keyboard. Nothing to install on the computer. No account, no internet.</p>
+        <div style="margin-top:auto;border-top:2px solid var(--rule)">
+          <div style="display:grid;grid-template-columns:48px 1fr;padding:16px 0;border-bottom:2px solid var(--rule);font-size:16px;font-weight:600"><span style="font-weight:800;color:var(--accInk)">01</span><span>Allow Bluetooth access</span></div>
+          <div style="display:grid;grid-template-columns:48px 1fr;padding:16px 0;border-bottom:2px solid var(--rule);font-size:16px;font-weight:600"><span style="font-weight:800;color:var(--accInk)">02</span><span>Pair from your computer</span></div>
+          <div style="display:grid;grid-template-columns:48px 1fr;padding:16px 0;border-bottom:2px solid var(--rule);font-size:16px;font-weight:600"><span style="font-weight:800;color:var(--accInk)">03</span><span>Keep your eyes on the screen</span></div>
+        </div>
+        <button aria-label="Allow Bluetooth access" onClick="{{ go.allow }}" style="margin-top:24px;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:64px;padding:0 20px;background:var(--acc);color:var(--onAcc);border:0;font:800 20px var(--font-heading);cursor:pointer" style-active="background:var(--accP)">Allow Bluetooth access <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ is.notice }}" hint-placeholder-val="{{ false }}">
+      <div style="flex:1;display:flex;flex-direction:column;padding:48px 24px 24px">
+        <div style="margin-top:72px;align-self:center;width:72px;height:72px;background:var(--accT);display:flex;align-items:center;justify-content:center;color:var(--accInk)"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 9v4"></path><path d="M12 17h.01"></path><path d="m7 7 10 10-5 5V2l5 5L7 17" opacity="0"></path><rect x="3" y="3" width="18" height="18"></rect></svg></div>
+        <div style="margin-top:24px;text-align:center;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--accInk)">{{ notice.k }}</div>
+        <h1 style="font-size:34px;line-height:1.08;margin:12px 0 0;letter-spacing:-.02em;color:var(--ink);text-wrap:balance;text-align:center">{{ notice.h }}</h1>
+        <p style="font-size:16px;line-height:1.5;margin:16px auto 0;color:var(--mut);max-width:330px;text-wrap:pretty;text-align:center">{{ notice.b }}</p>
+        <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px">
+          <sc-if value="{{ notice.hasS }}" hint-placeholder-val="{{ false }}">
+            <button onClick="{{ go.noticeS }}" style="display:flex;align-items:center;justify-content:center;width:100%;height:56px;padding:0 20px;background:transparent;color:var(--ink);border:2px solid var(--rule);font:800 16px var(--font-heading);cursor:pointer" style-active="background:var(--sf)">{{ notice.s }}</button>
+          </sc-if>
+          <button onClick="{{ go.noticeP }}" style="display:flex;align-items:center;justify-content:center;width:100%;height:64px;padding:0 20px;background:var(--acc);color:var(--onAcc);border:0;font:800 20px var(--font-heading);cursor:pointer" style-active="background:var(--accP)">{{ notice.p }}</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ is.pair }}" hint-placeholder-val="{{ false }}">
+      <div style="flex:1;display:flex;flex-direction:column">
+        <div style="height:56px;flex:none;display:flex;align-items:center;padding:0 4px">
+          <button aria-label="Back" onClick="{{ go.connect }}" style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:var(--ink);cursor:pointer" style-active="background:var(--sf)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></button>
+        </div>
+        <div style="padding:8px 24px 0;display:flex;flex-direction:column">
+          <div style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--accInk)"><span style="width:10px;height:10px;background:var(--acc);animation:amBlink 1s steps(2) infinite"></span>DISCOVERABLE · 1:54</div>
+          <h2 style="font-size:30px;line-height:1.05;margin:14px 0 0;color:var(--ink);text-align:center">Pair from your computer</h2>
+          <div style="margin-top:24px;background:var(--sf);padding:20px;border-top:2px solid var(--ink);text-align:center">
+            <div style="font-size:13px;color:var(--mut)">Choose this name in its Bluetooth list</div>
+            <div style="font-size:28px;font-weight:800;letter-spacing:-.01em;margin-top:4px">Galaxy S24 Ultra</div>
+          </div>
+          <div role="radiogroup" aria-label="Computer type" style="margin-top:24px;display:flex;border:2px solid var(--ink)">
+            <sc-for list="{{ osOpts }}" as="o" hint-placeholder-count="3"><button role="radio" aria-checked="{{ o.sel }}" onClick="{{ o.on }}" style="{{ o.style }}">{{ o.label }}</button></sc-for>
+          </div>
+          <div style="margin-top:16px;font-size:15px;line-height:1.5;font-weight:600;text-wrap:balance;text-align:center">{{ pairSteps }}</div>
+        </div>
+        <div style="margin-top:auto;padding:0 24px 24px">
+          <div style="height:2px;background:var(--rule);overflow:hidden;position:relative"><div style="position:absolute;inset:0;width:35%;background:var(--acc);animation:amSlide 1.4s linear infinite"></div></div>
+          <div style="font-size:14px;color:var(--mut);margin:12px 0 16px;text-align:center">Waiting for your computer…</div>
+          <button onClick="{{ go.connect }}" style="display:flex;align-items:center;justify-content:center;width:100%;height:56px;padding:0 20px;background:transparent;color:var(--ink);border:2px solid var(--rule);font:800 16px var(--font-heading);cursor:pointer" style-active="background:var(--sf)">Stop pairing</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ is.connect }}" hint-placeholder-val="{{ false }}">
+      <div style="flex:1;display:flex;flex-direction:column">
+        <div style="padding:32px 24px 20px;border-bottom:2px solid var(--ink);text-align:center">
+          <h2 style="font-size:28px;margin:0;color:var(--ink)">Computers</h2>
+          <div style="font-size:14px;color:var(--mut);margin-top:6px">Paired with this phone. Phones and headphones are hidden.</div>
+        </div>
+        <sc-for list="{{ computers }}" as="c" hint-placeholder-count="3">
+          <button aria-label="{{ c.aria }}" onClick="{{ c.on }}" style="height:80px;display:flex;align-items:center;gap:12px;padding:0 16px 0 24px;background:transparent;border:0;border-bottom:2px solid var(--rule);text-align:left;color:var(--ink);cursor:pointer;width:100%" style-active="background:var(--sf)">
+            <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+              <span style="font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)">{{ c.os }}</span>
+              <span style="font-size:18px;font-weight:600">{{ c.name }}</span>
+              <span style="{{ c.stStyle }}">{{ c.status }}</span>
+            </span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"></path></svg>
+          </button>
+        </sc-for>
+        <div style="margin-top:auto;padding:0 24px 24px">
+          <div style="font-size:13px;color:var(--mut);margin-bottom:12px;text-align:center">Reconnects to the last computer on launch.</div>
+          <button onClick="{{ go.pair }}" style="display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:64px;padding:0 20px;background:var(--acc);color:var(--onAcc);border:0;font:800 20px var(--font-heading);cursor:pointer" style-active="background:var(--accP)">Pair a new computer <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ is.inuse }}" hint-placeholder-val="{{ false }}">
+      <div style="height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 4px 0 24px">
+        <div style="{{ dotStyle }}"></div>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+          <span style="font-size:16px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ compName }}</span>
+          <span style="{{ subStyle }}">{{ subline }}</span>
+        </div>
+        <button aria-label="Settings" onClick="{{ go.settings }}" style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:var(--ink);cursor:pointer" style-active="background:var(--sf)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="21" x2="14" y1="4" y2="4"></line><line x1="10" x2="3" y1="4" y2="4"></line><line x1="21" x2="12" y1="12" y2="12"></line><line x1="8" x2="3" y1="12" y2="12"></line><line x1="21" x2="16" y1="20" y2="20"></line><line x1="12" x2="3" y1="20" y2="20"></line><line x1="14" x2="14" y1="2" y2="6"></line><line x1="8" x2="8" y1="10" y2="14"></line><line x1="16" x2="16" y1="18" y2="22"></line></svg></button>
+      </div>
+      <div role="tablist" aria-label="Input" style="height:56px;flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;border-top:2px solid var(--rule);border-bottom:2px solid var(--rule);margin-bottom:12px">
+        <sc-for list="{{ tools }}" as="t" hint-placeholder-count="3"><button role="tab" aria-selected="{{ t.sel }}" aria-label="{{ t.aria }}" onClick="{{ t.on }}" style="{{ t.style }}">{{ t.label }}</button></sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ is.padLike }}" hint-placeholder-val="{{ false }}">
+      <div ref="{{ padRef }}" role="application" aria-label="Trackpad. One finger moves, tap clicks, two fingers scroll." onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" onContextMenu="{{ ctx }}" style="flex:1;min-height:0;margin:0 24px;background:var(--sf);border:2px solid var(--rule);position:relative;touch-action:none;overflow:hidden;cursor:crosshair">
+        <sc-for list="{{ touches }}" as="t" hint-placeholder-count="0"><div style="{{ t.style }}"></div></sc-for>
+        <sc-if value="{{ is.retry }}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;inset:0;background:color-mix(in srgb, var(--bg) 62%, transparent);display:flex;align-items:flex-end;padding:16px;pointer-events:none"><span style="font-size:14px;font-weight:600;color:var(--ink)">Paused while reconnecting.</span></div>
+        </sc-if>
+        <sc-if value="{{ debug }}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;left:12px;bottom:10px;font:600 12px ui-monospace,Menlo,monospace;color:var(--mut);pointer-events:none">{{ debugText }}</div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ is.air }}" hint-placeholder-val="{{ false }}">
+      <div onPointerMove="{{ airMove }}" style="flex:1;min-height:0;margin:0 24px;display:grid;grid-template-columns:1fr 48px;border:2px solid var(--rule);background-color:var(--sf);background-image:radial-gradient(circle, var(--rule) 1px, transparent 1.4px);background-size:16px 16px;background-position:center">
+        <div style="position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px">
+          <div style="position:relative;width:168px;height:168px">
+            <span style="position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;background-image:radial-gradient(circle, var(--ink) 1.6px, transparent 2px);background-size:12px 6px;background-position:center;-webkit-mask-image:linear-gradient(90deg,transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(90deg,transparent,#000 35%,#000 65%,transparent)"></span>
+            <span style="position:absolute;top:0;bottom:0;left:50%;width:6px;margin-left:-3px;background-image:radial-gradient(circle, var(--ink) 1.6px, transparent 2px);background-size:6px 12px;background-position:center;-webkit-mask-image:linear-gradient(180deg,transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(180deg,transparent,#000 35%,#000 65%,transparent)"></span>
+            <span style="{{ reticleDot }}"></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--sf);font:800 11px/1 var(--font-heading);letter-spacing:.18em;color:var(--mut)"><span style="width:6px;height:6px;border-radius:50%;background:var(--acc)"></span>AIR · {{ airPctLabel }}</div>
+        </div>
+        <div aria-label="Scroll wheel. Drag up or down." onPointerDown="{{ wDown }}" onPointerMove="{{ wMove }}" onPointerUp="{{ wUp }}" onPointerCancel="{{ wUp }}" style="touch-action:none;cursor:ns-resize;border-left:2px solid var(--rule);background:var(--sf);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:16px 0">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m18 15-6-6-6 6"></path></svg>
+          <span style="flex:1;width:16px;margin:12px 0;background:repeating-linear-gradient(180deg, var(--ink) 0 2px, transparent 2px 10px);-webkit-mask-image:linear-gradient(180deg,transparent,#000 20%,#000 80%,transparent);mask-image:linear-gradient(180deg,transparent,#000 20%,#000 80%,transparent)"></span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"></path></svg>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ is.clicks }}" hint-placeholder-val="{{ false }}">
+      <div style="height:104px;flex:none;margin-top:12px;display:grid;grid-template-columns:1fr 1fr;border-top:2px solid var(--rule)">
+        <button aria-label="Left click. Hold and move on the pad to drag." onPointerDown="{{ lDown }}" onPointerUp="{{ lUp }}" style="background:var(--sf);border:0;border-right:2px solid var(--rule);display:flex;align-items:center;justify-content:center;font:800 14px/1 var(--font-heading);letter-spacing:.1em;color:var(--ink);cursor:pointer;touch-action:none" style-active="background:var(--sf2)">LEFT</button>
+        <button aria-label="Right click" onPointerDown="{{ rDown }}" style="background:var(--sf);border:0;display:flex;align-items:center;justify-content:center;font:800 14px/1 var(--font-heading);letter-spacing:.1em;color:var(--ink);cursor:pointer;touch-action:none" style-active="background:var(--sf2)">RIGHT</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ is.never }}" hint-placeholder-val="{{ false }}">
+      <div style="flex:1;min-height:0;display:grid;grid-template-columns:3fr 2fr;border-top:2px solid var(--rule)">
+        <button aria-label="Left click" onPointerDown="{{ aL }}" style="background:var(--sf);border:0;border-right:2px solid var(--rule);display:flex;align-items:flex-start;padding:16px 24px;color:var(--ink);cursor:pointer;font:800 14px/1 var(--font-heading);letter-spacing:.1em;touch-action:none" style-active="background:var(--sf2)">LEFT</button>
+        <button aria-label="Right click" onPointerDown="{{ aR }}" style="background:var(--sf);border:0;display:flex;align-items:flex-start;padding:16px 20px;color:var(--ink);cursor:pointer;font:800 14px/1 var(--font-heading);letter-spacing:.1em;touch-action:none" style-active="background:var(--sf2)">RIGHT</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ is.never }}" hint-placeholder-val="{{ false }}">
+      <div style="height:64px;flex:none;display:grid;grid-template-columns:1fr 1fr">
+        <button aria-label="Open keyboard" onClick="{{ go.keys }}" style="display:flex;align-items:center;gap:12px;padding:0 24px;background:transparent;border:0;border-right:2px solid var(--rule);font:800 16px var(--font-heading);color:var(--ink);cursor:pointer" style-active="background:var(--sf)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 8h.01"></path><path d="M12 12h.01"></path><path d="M14 8h.01"></path><path d="M16 12h.01"></path><path d="M18 8h.01"></path><path d="M6 8h.01"></path><path d="M7 16h10"></path><path d="M8 12h.01"></path><rect width="20" height="16" x="2" y="4"></rect></svg>Keys</button>
+        <button aria-label="{{ modeAria }}" onPointerDown="{{ holdStart }}" onPointerUp="{{ holdEnd }}" onPointerLeave="{{ holdEnd }}" onClick="{{ modeClick }}" style="position:relative;overflow:hidden;display:flex;align-items:center;padding:0 16px 0 20px;background:transparent;border:0;font:800 16px var(--font-heading);color:var(--ink);cursor:pointer;touch-action:none">
+          <div style="{{ holdFill }}"></div>
+          <span style="position:relative;display:flex;align-items:center;gap:12px">
+            <sc-if value="{{ is.air }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3"></rect></svg></sc-if>
+            <sc-if value="{{ is.notAir }}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"></path></svg></sc-if>
+            {{ modeTarget }}
+          </span>
+          <span style="position:relative;margin-left:auto;font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--mut)">HOLD</span>
+        </button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ is.keys }}" hint-placeholder-val="{{ false }}">
+      <div style="flex:none;margin-top:12px;border-top:2px solid var(--rule)">
+        <div style="height:48px;display:flex;align-items:center;padding:0 4px 0 24px">
+          <span style="flex:1;font-size:13px;font-weight:600;color:var(--mut)">Typing to {{ compName }} · US layout</span>
+          <button onClick="{{ go.closeKeys }}" style="height:48px;padding:0 20px;background:transparent;border:0;font:800 16px var(--font-heading);color:var(--accInk);cursor:pointer" style-active="background:var(--sf)">Done</button>
+        </div>
+        <div style="padding:0 24px">
+          <input aria-label="Text sent to computer" value="{{ kbVal }}" onChange="{{ kbChange }}" onKeyDown="{{ kbKey }}" readOnly="{{ notLive }}" placeholder="Type — each key is sent as you go" autoComplete="off" autoCapitalize="off" spellCheck="false" style="width:100%;height:56px;border:2px solid var(--ink);border-radius:0;background:var(--bg);color:var(--ink);font:400 17px var(--font-body);padding:0 16px;outline:none">
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;border-top:2px solid var(--rule)">
+          <sc-for list="{{ mods }}" as="m" hint-placeholder-count="4"><button aria-label="{{ m.aria }}" aria-pressed="{{ m.sel }}" onClick="{{ m.on }}" style="{{ m.style }}">{{ m.label }}</button></sc-for>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(8,1fr);border-top:2px solid var(--rule)">
+          <sc-for list="{{ keysList }}" as="k" hint-placeholder-count="8"><button aria-label="{{ k.aria }}" onClick="{{ k.on }}" style="height:56px;background:transparent;border:0;border-right:2px solid var(--rule);font:600 15px var(--font-heading);color:var(--ink);padding:0;cursor:pointer" style-active="background:var(--sf)">{{ k.label }}</button></sc-for>
+        </div>
+        <div style="height:196px;background:var(--sf2);padding:12px 24px;font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--mut)">SYSTEM KEYBOARD</div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ is.settings }}" hint-placeholder-val="{{ false }}">
+      <div style="height:56px;flex:none;display:flex;align-items:center;gap:4px;padding:0 4px;border-bottom:2px solid var(--ink)">
+        <button aria-label="Back" onClick="{{ go.back }}" style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:var(--ink);cursor:pointer" style-active="background:var(--sf)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></button>
+        <span style="font:800 20px var(--font-heading)">Settings</span>
+      </div>
+      <div style="flex:1;min-height:0;overflow:auto">
+        <div style="display:flex;align-items:center;gap:12px;min-height:72px;padding:0 8px 0 24px;border-bottom:2px solid var(--rule)">
+          <span style="flex:1;display:flex;flex-direction:column"><span style="font-size:17px;font-weight:600">{{ compName }}</span><span style="font-size:13px;color:var(--mut)">{{ connLabel }}</span></span>
+          <button onClick="{{ go.connect }}" style="height:48px;padding:0 16px;background:transparent;border:0;font:800 15px var(--font-heading);color:var(--accInk);cursor:pointer" style-active="background:var(--sf)">Change</button>
+        </div>
+        <div style="padding:16px 24px;border-bottom:2px solid var(--rule)">
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--mut)">SHORTCUTS FOR</div>
+          <div role="radiogroup" aria-label="Shortcuts for" style="margin-top:10px;display:flex;border:2px solid var(--ink)">
+            <sc-for list="{{ osOpts }}" as="o" hint-placeholder-count="3"><button role="radio" aria-checked="{{ o.sel }}" onClick="{{ o.on }}" style="{{ o.style }}">{{ o.label }}</button></sc-for>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--mut)">Remembered for this computer <span style="font-size:10px;font-weight:800;letter-spacing:.1em;padding:2px 6px;background:var(--accT);color:var(--accInk)">PLANNED</span></div>
+        </div>
+        <sc-for list="{{ steppers }}" as="st" hint-placeholder-count="2">
+          <div style="display:flex;align-items:center;gap:12px;min-height:80px;padding:0 24px;border-bottom:2px solid var(--rule)">
+            <span style="flex:1;display:flex;flex-direction:column"><span style="font-size:13px;font-weight:600;color:var(--mut)">{{ st.label }}</span><span style="font:800 26px/1.1 var(--font-heading)">{{ st.val }}</span></span>
+            <button aria-label="{{ st.decAria }}" onClick="{{ st.dec }}" style="width:56px;height:56px;display:flex;align-items:center;justify-content:center;background:transparent;border:2px solid var(--ink);color:var(--ink);cursor:pointer" style-active="background:var(--sf)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14"></path></svg></button>
+            <button aria-label="{{ st.incAria }}" onClick="{{ st.inc }}" style="width:56px;height:56px;display:flex;align-items:center;justify-content:center;background:transparent;border:2px solid var(--ink);color:var(--ink);cursor:pointer" style-active="background:var(--sf)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+          </div>
+        </sc-for>
+        <div style="padding:16px 24px;border-bottom:2px solid var(--rule)">
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--mut)">SCROLL DIRECTION <span style="font-size:10px;letter-spacing:.1em;padding:2px 6px;background:var(--accT);color:var(--accInk)">PLANNED</span></div>
+          <div role="radiogroup" aria-label="Scroll direction" style="margin-top:10px;display:flex;border:2px solid var(--ink)">
+            <sc-for list="{{ scrollOpts }}" as="o" hint-placeholder-count="2"><button role="radio" aria-checked="{{ o.sel }}" onClick="{{ o.on }}" style="{{ o.style }}">{{ o.label }}</button></sc-for>
+          </div>
+        </div>
+        <sc-for list="{{ toggles }}" as="tg" hint-placeholder-count="3">
+          <div style="display:flex;align-items:center;gap:12px;min-height:72px;padding:8px 24px;border-bottom:2px solid var(--rule)">
+            <span style="flex:1;display:flex;flex-direction:column;gap:2px">
+              <span style="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600">{{ tg.label }}<sc-if value="{{ tg.planned }}" hint-placeholder-val="{{ false }}"><span style="font-size:10px;font-weight:800;letter-spacing:.1em;padding:2px 6px;background:var(--accT);color:var(--accInk)">PLANNED</span></sc-if></span>
+              <span style="font-size:13px;color:var(--mut)">{{ tg.sub }}</span>
+            </span>
+            <button role="switch" aria-checked="{{ tg.v }}" aria-label="{{ tg.label }}" onClick="{{ tg.on }}" style="{{ tg.track }}"><span style="{{ tg.knob }}"></span></button>
+          </div>
+        </sc-for>
+        <button onClick="{{ go.help }}" style="display:flex;align-items:center;width:100%;min-height:64px;padding:0 16px 0 24px;background:transparent;border:0;border-bottom:2px solid var(--rule);font:600 16px var(--font-body);color:var(--ink);cursor:pointer;text-align:left" style-active="background:var(--sf)"><span style="flex:1">Gesture guide</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"></path></svg></button>
+        <div style="padding:16px 24px;font-size:13px;color:var(--mut)">AirMouse 2.0 · works offline · no account</div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ is.help }}" hint-placeholder-val="{{ false }}">
+      <div style="height:56px;flex:none;display:flex;align-items:center;gap:4px;padding:0 4px;border-bottom:2px solid var(--ink)">
+        <button aria-label="Back" onClick="{{ go.back }}" style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:var(--ink);cursor:pointer" style-active="background:var(--sf)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></button>
+        <span style="font:800 20px var(--font-heading)">Gestures</span>
+        <span style="margin-left:auto;padding-right:20px;font-size:13px;font-weight:600;color:var(--mut)">{{ os }}</span>
+      </div>
+      <div style="flex:1;min-height:0;overflow:auto">
+        <sc-for list="{{ helpRows }}" as="h" hint-placeholder-count="12">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 24px;border-bottom:2px solid var(--rule)">
+            <span style="font-size:15px;font-weight:600;line-height:1.3">{{ h.g }}</span>
+            <span style="display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:14px;line-height:1.3"><span>{{ h.r }}</span><span style="font-size:12px;color:var(--mut)">{{ h.k }}</span></span>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+
+  </div>
+
+  <div style="height:24px;flex:none;display:flex;align-items:center;justify-content:center"><div style="width:108px;height:4px;background:var(--ink);opacity:.55"></div></div>
+
+  <sc-if value="{{ is.reach }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 86% 100%, rgba(236,48,19,.34) 0 340px, rgba(236,48,19,.14) 340px 520px, rgba(32,30,29,.22) 520px)">
+      <span style="position:absolute;right:20px;bottom:180px;font:800 11px/1 var(--font-heading);letter-spacing:.12em;color:#4d170e;background:#fff2ef;padding:5px 7px">NATURAL · ≤ 340dp</span>
+      <span style="position:absolute;left:20px;top:420px;font:800 11px/1 var(--font-heading);letter-spacing:.12em;color:#4d170e;background:#fff2ef;padding:5px 7px">STRETCH · 340–520dp</span>
+      <span style="position:absolute;left:20px;top:160px;font:800 11px/1 var(--font-heading);letter-spacing:.12em;color:#f3f2f2;background:#201e1d;padding:5px 7px">HARD · MODE, KEYS, SETTINGS · GLANCE ACTIONS</span>
+      <span style="position:absolute;left:342px;bottom:-12px;width:24px;height:24px;background:#ec3013"></span>
+    </div>
+  </sc-if>
+  <sc-if value="{{ is.insets }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;pointer-events:none">
+      <div style="position:absolute;left:0;right:0;top:0;height:32px;background:repeating-linear-gradient(135deg, rgba(32,30,29,.45) 0 3px, rgba(32,30,29,.08) 3px 9px)"></div>
+      <div style="position:absolute;left:0;right:0;bottom:0;height:24px;background:repeating-linear-gradient(135deg, rgba(32,30,29,.45) 0 3px, rgba(32,30,29,.08) 3px 9px)"></div>
+      <div style="position:absolute;left:0;top:32px;bottom:24px;width:24px;background:repeating-linear-gradient(135deg, rgba(236,48,19,.6) 0 3px, rgba(236,48,19,.12) 3px 9px);display:flex;align-items:center;justify-content:center"><span style="writing-mode:vertical-rl;transform:rotate(180deg);font:800 10px/1 var(--font-heading);letter-spacing:.14em;color:#fff;background:#ae1800;padding:6px 3px">BACK SWIPE · 24DP</span></div>
+      <div style="position:absolute;right:0;top:32px;bottom:24px;width:24px;background:repeating-linear-gradient(135deg, rgba(236,48,19,.6) 0 3px, rgba(236,48,19,.12) 3px 9px);display:flex;align-items:center;justify-content:center"><span style="writing-mode:vertical-rl;font:800 10px/1 var(--font-heading);letter-spacing:.14em;color:#fff;background:#ae1800;padding:6px 3px">BACK SWIPE · 24DP</span></div>
+      <span style="position:absolute;left:36px;top:300px;max-width:300px;font:600 12px/1.35 var(--font-body);color:#f3f2f2;background:#201e1d;padding:8px 10px">{{ insetNote }}</span>
+      <span style="position:absolute;left:36px;bottom:30px;font:800 10px/1 var(--font-heading);letter-spacing:.14em;color:#f3f2f2;background:#201e1d;padding:5px 7px">HOME GESTURE · 24DP · NO CONTROLS</span>
+    </div>
+  </sc-if>
+  <sc-if value="{{ flash }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;border:6px solid var(--acc);pointer-events:none"></div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:428,&quot;height&quot;:908},&quot;screen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;onboard&quot;,&quot;perm&quot;,&quot;btoff&quot;,&quot;unsupported&quot;,&quot;pair&quot;,&quot;connect&quot;,&quot;pad&quot;,&quot;retry&quot;,&quot;air&quot;,&quot;keys&quot;,&quot;settings&quot;,&quot;help&quot;],&quot;default&quot;:&quot;pad&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;dark&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;overlay&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;none&quot;,&quot;reach&quot;,&quot;insets&quot;],&quot;default&quot;:&quot;none&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;onAction&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;(type:string,payload:any)=&gt;void&quot;}}">
+const LIGHT={'--bg':'var(--color-bg)','--sf':'var(--color-surface)','--sf2':'var(--color-neutral-300)','--ink':'var(--color-text)','--mut':'var(--color-neutral-700)','--rule':'var(--color-divider)','--acc':'var(--color-accent)','--accP':'var(--color-accent-700)','--accInk':'var(--color-accent-700)','--onAcc':'#ffffff','--accT':'var(--color-accent-200)'};
+const DARK={'--bg':'var(--color-neutral-900)','--sf':'var(--color-neutral-800)','--sf2':'var(--color-neutral-700)','--ink':'var(--color-neutral-100)','--mut':'var(--color-neutral-400)','--rule':'color-mix(in srgb, var(--color-neutral-100) 40%, transparent)','--acc':'var(--color-accent-500)','--accP':'var(--color-accent-400)','--accInk':'var(--color-accent-400)','--onAcc':'var(--color-neutral-900)','--accT':'var(--color-accent-900)'};
+const HELP={macOS:['Next Space','Previous Space','Mission Control','App Exposé','⌃→','⌃←','⌃↑','⌃↓'],Windows:['Next desktop','Previous desktop','Task View','Show desktop','Ctrl Win →','Ctrl Win ←','Win Tab','Win D'],Linux:['Next workspace','Previous workspace','Overview','Show desktop','Ctrl Alt →','Ctrl Alt ←','Super','Super D']};
+const PAIR={macOS:'System Settings → Bluetooth → Galaxy S24 Ultra → Connect',Windows:'Settings → Bluetooth & devices → Add device → Bluetooth → Galaxy S24 Ultra',Linux:'Settings → Bluetooth → Galaxy S24 Ultra'};
+const NOTICE={
+  perm:{k:'Permission needed',h:'Allow Nearby devices to continue.',b:'AirMouse uses Bluetooth only to act as a mouse and keyboard. Android stopped asking, so turn it on in app settings.',p:'Open app settings',s:'Ask again',hasS:true},
+  btoff:{k:'Bluetooth off',h:'Bluetooth is off.',b:'Turn it on and AirMouse reconnects to your last computer by itself.',p:'Turn on Bluetooth',s:'',hasS:false},
+  unsupported:{k:'Not supported',h:'This phone can’t act as a mouse.',b:'Its Android build doesn’t include the Bluetooth HID device profile (needs Android 9+, and some makers remove it). Nothing on the computer can change this.',p:'Close AirMouse',s:'',hasS:false}};
+class Component extends DCLogic {
+  state = { touches: [], kb: '', hold: false, flash: false };
+  pts = new Map(); g = null; lastTap = 0;
+  componentDidUpdate(pp){ if(this.props.buzz!==pp.buzz && this.props.buzz){ this.setState({flash:true}); clearTimeout(this.ft); this.ft=setTimeout(()=>this.setState({flash:false}),140);} }
+  componentWillUnmount(){ clearTimeout(this.ft); clearTimeout(this.ht); if(this.padEl) this.padEl.removeEventListener('wheel',this.onWheel); }
+  emit(t,p){ this.props.onAction && this.props.onAction(t,p); }
+  padRef = el => { if(this.padEl===el) return; if(this.padEl) this.padEl.removeEventListener('wheel',this.onWheel); this.padEl=el; if(el) el.addEventListener('wheel',this.onWheel,{passive:false}); };
+  onWheel = e => { if(!this.props.live) return; e.preventDefault(); e.stopPropagation(); if(e.ctrlKey){ this.emit('zoom',{k:e.deltaY<0?1.06:0.94}); return; } this.emit('scroll',{dx:-e.deltaX*.5,dy:-e.deltaY*.5}); clearTimeout(this.wt); this.wt=setTimeout(()=>this.emit('end'),100); };
+  scale(){ const el=this.padEl; if(!el||!el.offsetWidth) return 1; return el.getBoundingClientRect().width/el.offsetWidth||1; }
+  dist(){ const a=[...this.pts.values()]; return a.length<2?0:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); }
+  syncT(){ if(this.raf) return; this.raf=requestAnimationFrame(()=>{ this.raf=0; const el=this.padEl; if(!el) return; const r=el.getBoundingClientRect(), s=this.scale(); this.setState({touches:[...this.pts.values()].map(p=>({x:(p.x-r.left)/s,y:(p.y-r.top)/s}))}); }); }
+  down = e => { if(!this.props.live || e.button===2) return; e.preventDefault(); try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}
+    this.pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); const now=performance.now();
+    if(this.pts.size===1){ const drag=now-this.lastTap<300; this.g={t0:now,max:1,moved:0,tx:0,ty:0,drag,s:this.scale(),d0:0,ld:0,pinch:false,scroll:false}; if(drag){ this.lastTap=0; this.emit('down'); } }
+    else if(this.g){ this.g.max=Math.max(this.g.max,this.pts.size); if(this.pts.size===2){ this.g.d0=this.g.ld=this.dist(); } }
+    this.syncT(); };
+  move = e => { const p=this.pts.get(e.pointerId), g=this.g; if(!p||!g) return; const dx=(e.clientX-p.x)/g.s, dy=(e.clientY-p.y)/g.s; p.x=e.clientX; p.y=e.clientY; const n=this.pts.size; g.moved+=Math.abs(dx)+Math.abs(dy);
+    if(n===1 && g.max===1) this.emit('move',{dx,dy});
+    else if(n===2 && g.max===2){ const d=this.dist(); if(!g.pinch && !g.scroll && Math.abs(d-g.d0)>36) g.pinch=true; if(g.pinch){ if(g.ld) this.emit('zoom',{k:d/g.ld}); g.ld=d; } else if(g.moved>14){ g.scroll=true; this.emit('scroll',{dx:dx/2,dy:dy/2}); } }
+    else if(n===3){ g.tx+=dx/3; g.ty+=dy/3; }
+    this.syncT(); };
+  up = e => { if(!this.pts.has(e.pointerId)) return; this.pts.delete(e.pointerId); this.syncT(); const g=this.g; if(!g||this.pts.size) return; this.g=null; const dt=performance.now()-g.t0;
+    if(g.drag){ this.emit('up',{moved:g.moved}); return; }
+    if(g.max===3 && Math.max(Math.abs(g.tx),Math.abs(g.ty))>40){ const h=Math.abs(g.tx)>Math.abs(g.ty); this.emit('swipe',h?(g.tx<0?'LEFT':'RIGHT'):(g.ty<0?'UP':'DOWN')); return; }
+    if(dt<240 && g.moved<10*g.max){ if(g.max===1){ this.lastTap=performance.now(); this.emit('click','left'); } else this.emit('click',g.max===2?'right':'middle'); return; }
+    if(g.scroll) this.emit('end'); };
+  ctx = e => { e.preventDefault(); if(this.props.live) this.emit('click','right'); };
+  holdStart = () => { if(!this.props.live) return; this.setState({hold:true}); clearTimeout(this.ht); this.ht=setTimeout(()=>{ this.setState({hold:false}); this.emit('mode'); },350); };
+  holdEnd = () => { clearTimeout(this.ht); if(this.state.hold) this.setState({hold:false}); };
+  kbChange = e => { const v=e.target.value, prev=this.state.kb; if(v.startsWith(prev)) this.emit('type',v.slice(prev.length)); else if(prev.startsWith(v)){ for(let i=0;i<prev.length-v.length;i++) this.emit('key','⌫'); } else { for(let i=0;i<prev.length;i++) this.emit('key','⌫'); this.emit('type',v); } this.setState({kb:v}); };
+  kbKey = e => { if(e.key==='Enter'){ e.preventDefault(); this.emit('key','⏎'); this.setState({kb:''}); } else if(e.key==='Backspace' && !this.state.kb) this.emit('key','⌫'); else if(e.key==='Escape') this.emit('key','esc'); };
+  renderVals(){
+    const P=this.props, sc=P.screen||'pad', live=!!P.live, os=P.os||'macOS';
+    const retry = sc==='retry' || (P.conn==='retrying' && (sc==='pad'||sc==='air'||sc==='keys'));
+    const padLike = sc==='pad'||sc==='retry'||sc==='keys', air=sc==='air';
+    const is={onboard:sc==='onboard',notice:!!NOTICE[sc],pair:sc==='pair',connect:sc==='connect',inuse:padLike||air,padLike,padBars:sc==='pad'||sc==='retry',clicks:sc==='pad'||sc==='retry'||sc==='air',air,notAir:!air,rail:sc==='pad'||sc==='retry'||air,keys:sc==='keys',settings:sc==='settings',help:sc==='help',retry,reach:P.overlay==='reach',insets:P.overlay==='insets'};
+    const airPct=P.airPct??100, padPct=P.padPct??100, compName=P.computer||'MacBook Pro';
+    const go={}; ['allow','settings','keys','closeKeys','back','connect','help','pair','noticeP','noticeS'].forEach(k=>go[k]=()=>this.emit('nav',k));
+    const seg=(sel,last)=>({flex:1,height:48,border:0,borderRight:last?0:'2px solid var(--ink)',font:'800 15px var(--font-heading)',display:'flex',alignItems:'center',justifyContent:'center',padding:'0 8px',cursor:'pointer',background:sel?'var(--ink)':'transparent',color:sel?'var(--bg)':'var(--ink)'});
+    const osOpts=['macOS','Windows','Linux'].map((o,i)=>({label:o,sel:o===os,style:seg(o===os,i===2),on:()=>this.emit('set',{k:'os',v:o})}));
+    const nat=P.natural!==false;
+    const scrollOpts=[['Natural',true],['Traditional',false]].map(([l,v],i)=>({label:l,sel:nat===v,style:seg(nat===v,i===1),on:()=>this.emit('set',{k:'natural',v})}));
+    const sp=(w)=>({dec:()=>this.emit('speed',{which:w,dir:-1}),inc:()=>this.emit('speed',{which:w,dir:1})});
+    const steppers=[{label:'Air speed',val:airPct+'%',decAria:'Lower air speed',incAria:'Raise air speed',...sp('air')},{label:'Pad speed',val:padPct+'%',decAria:'Lower pad speed',incAria:'Raise pad speed',...sp('pad')}];
+    const tg=(label,sub,k,v,planned)=>({label,sub,v,planned,on:()=>this.emit('set',{k,v:!v}),track:{width:52,height:32,flex:'none',border:'2px solid var(--ink)',borderRadius:0,background:v?'var(--ink)':'transparent',position:'relative',padding:0,cursor:'pointer'},knob:{position:'absolute',top:4,left:v?24:4,width:20,height:20,background:v?'var(--bg)':'var(--ink)',transition:'left 120ms'}});
+    const toggles=[tg('Haptic on click','A short tick on every click','haptics',P.haptics!==false,true),tg('Hold to move','Air mode: pointer moves only while LEFT area is held','clutch',!!P.clutch,true),tg('Show touch debug','Finger count and last gesture on the pad','debug',!!P.debug,false)];
+    const H=HELP[os];
+    const helpRows=[['One finger','Move pointer',''],['Tap','Click',''],['Double tap','Double click',''],['Tap, then touch and drag','Drag',''],['Two fingers','Scroll · keeps gliding',''],['Two-finger tap','Right click',''],['Three-finger tap','Middle click',''],['Pinch','Zoom',''],['Three fingers ←','',''],['Three fingers →','',''],['Three fingers ↑','',''],['Three fingers ↓','',''],['Air mode · turn wrist','Move pointer','']].map((r,i)=>{ if(i>=8&&i<=11){ const j=i-8; r=[r[0],H[j],H[j+4]]; } return {g:r[0],r:r[1],k:r[2]}; });
+    const comps=P.computers||[{name:'MacBook Pro',os:'macOS',status:'Last used · connects automatically'},{name:'DESKTOP-7Q2',os:'Windows',status:'Paired'},{name:'thinkpad-arch',os:'Linux',status:'Paired'}];
+    const computers=comps.map(c=>{ const busy=P.connecting===c.name; return {...c,status:busy?'Connecting…':c.status,aria:c.name+', '+c.os,stStyle:{fontSize:13,color:busy?'var(--accInk)':'var(--mut)',fontWeight:busy?600:400},on:()=>this.emit('pick',c.name)}; });
+    const keysList=[['esc','Escape'],['tab','Tab'],['←','Left arrow'],['↑','Up arrow'],['↓','Down arrow'],['→','Right arrow'],['⌫','Backspace'],['⏎','Enter']].map(([l,a])=>({label:l,aria:a,on:()=>this.emit('key',l)}));
+    const cell=(sel)=>({display:'flex',alignItems:'center',justifyContent:'center',padding:'0 8px',border:0,borderRight:'2px solid var(--rule)',font:'800 15px var(--font-heading)',cursor:'pointer',background:sel?'var(--ink)':'transparent',color:sel?'var(--bg)':'var(--ink)'});
+    const tools=[['pad','Trackpad','Trackpad mode'],['air','Air mouse','Air mouse mode'],['keys','Keys','Keyboard']].map(([k,l,a])=>{ const sel=k==='keys'?sc==='keys':(k==='air'?air:(sc!=='keys'&&!air)); const st=cell(sel); if(k==='keys') st.borderRight=0; return {label:l,aria:a,sel,style:st,on:()=>this.emit('tool',k)}; });
+    const modN=os==='macOS'?'⌘':os==='Windows'?'Win':'Super', held=P.mods||[];
+    const mods=[['shift','⇧ Shift'],['ctrl','Ctrl'],['alt',os==='macOS'?'⌥ Opt':'Alt'],['meta',modN]].map(([k,l],i)=>{ const sel=held.includes(k); return {label:l,aria:l+' modifier, sticky',sel,style:{height:48,border:0,borderRight:i<3?'2px solid var(--rule)':0,display:'flex',alignItems:'center',justifyContent:'center',padding:'0 8px',font:'800 14px var(--font-heading)',cursor:'pointer',background:sel?'var(--ink)':'transparent',color:sel?'var(--bg)':'var(--ink)'},on:()=>this.emit('mod',k)}; });
+    const touches=this.state.touches.map(t=>({style:{position:'absolute',left:t.x-24,top:t.y-24,width:48,height:48,border:'2px solid var(--ink)',pointerEvents:'none'}}));
+    return {
+      rootStyle:{...(P.dark?DARK:LIGHT),width:412,height:892,display:'flex',flexDirection:'column',position:'relative',overflow:'hidden',background:'var(--bg)',color:'var(--ink)',fontFamily:'var(--font-body)',boxShadow:'0 0 0 8px #0d0c0c',userSelect:'none',WebkitUserSelect:'none'},
+      is, go, os, tools, mods, compName, notice:NOTICE[sc]||NOTICE.perm, pairSteps:PAIR[os], osOpts, scrollOpts, steppers, toggles, helpRows, computers, keysList, touches,
+      debug:!!P.debug && live, debugText:`${this.state.touches.length} finger${this.state.touches.length===1?'':'s'} · last ${P.lastGesture||'—'}`,
+      dotStyle:{width:10,height:10,flex:'none',background:retry?'var(--acc)':'var(--ink)',animation:retry?'amBlink 1s steps(2) infinite':'none'},
+      subStyle:{fontSize:12,lineHeight:1.3,color:retry?'var(--accInk)':'var(--mut)',fontWeight:retry?600:400},
+      subline: retry ? (P.retryText||'Reconnecting · every 3 s') : `Connected · ${os}`,
+      connLabel: retry ? 'Reconnecting' : 'Connected',
+      modeTarget: air?'Trackpad':'Air mouse', modeAria: air?'Switch to trackpad. Press and hold.':'Switch to air mouse. Press and hold.',
+      modeClick: e=>{ if(live && e.detail===0) this.emit('mode'); },
+      holdFill:{position:'absolute',left:0,top:0,bottom:0,width:this.state.hold?'100%':'0%',background:'var(--sf2)',transition:this.state.hold?'width 350ms linear':'none'},
+      holdStart:this.holdStart, holdEnd:this.holdEnd,
+      padRef:this.padRef, down:this.down, move:this.move, up:this.up, ctx:this.ctx,
+      lDown:()=>live&&this.emit(air?'airClick':'btnDown','left'), lUp:()=>live&&!air&&this.emit('btnUp','left'), rDown:()=>live&&this.emit(air?'airClick':'click','right'),
+      wDown:e=>{ if(!live) return; try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){} this.wy=e.clientY; }, wMove:e=>{ if(this.wy==null) return; const dy=e.clientY-this.wy; this.wy=e.clientY; this.emit('scroll',{dx:0,dy}); }, wUp:()=>{ if(this.wy!=null){ this.wy=null; this.emit('end'); } },
+      airPctLabel:airPct+'%', reticleDot:{position:'absolute',left:'50%',top:'50%',width:18,height:18,margin:'-9px 0 0 -9px',borderRadius:'50%',background:'var(--acc)',boxShadow:'0 0 0 8px color-mix(in srgb, var(--acc) 18%, transparent)',transform:'translate('+(P.airDx||0)+'px,'+(P.airDy||0)+'px)'},
+      aL:()=>live&&this.emit('airClick','left'), aR:()=>live&&this.emit('airClick','right'),
+      airMove:e=>{ if(live && e.pointerType==='mouse') this.emit('airmove',{dx:e.movementX,dy:e.movementY}); },
+      kbVal: live?this.state.kb:(P.kbDemo||''), notLive:!live, kbChange:this.kbChange, kbKey:this.kbKey,
+      insetNote: air ? 'Air mode has no swipes, so buttons run edge to edge. A tap in the Back zone never fires Back.' : 'Pad edge = max(systemGestureInsets, 24dp) from each side. Tool row and click bar are tap-only, so they run full-bleed: the screen edges are the landmarks.',
+      flash:this.state.flash
+    };
+  }
+}
+</script>
+</body>
+</html>

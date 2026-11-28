@@ -1,0 +1,20 @@
+# Android / Gradle build output
+android/.gradle/
+android/.kotlin/
+android/build/
+android/**/build/
+android/local.properties
+*.apk
+*.aab
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+
+# Local tool environments
+.venv/
+__pycache__/
+
+# Phone screenshots: show device names and personal status-bar icons
+docs/screens/

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pointing test (ISO 9241-411)</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#12141a;color:#e6e8ee;font:15px/1.5 system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;background:#12141a;padding:20px;box-sizing:border-box}
+.panel.on{display:flex}
+input,button{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid #3a4052;background:#1d212b;color:inherit}
+button{cursor:pointer;background:#3b6df0;border-color:#3b6df0}
+button.alt{background:#1d212b;border-color:#3a4052}
+table{border-collapse:collapse}
+th,td{padding:6px 14px;border-bottom:1px solid #2a2f3c;text-align:right}
+th{color:#9aa3b8;font-weight:600}
+p{margin:0;max-width:560px;color:#b4bacb}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="panel on" id="start">
+  <h2 style="margin:0">Pointing test</h2>
+  <p>Click each highlighted circle as fast and as accurately as you can; press Escape to restart.</p>
+  <input id="label" placeholder="Device label, e.g. phone-macos" size="30" autocomplete="off">
+  <button id="go">Start</button>
+</div>
+<div class="panel" id="end"></div>
+<script>
+"use strict";
+const N = 13, AMPS = [256, 512], WIDTHS = [16, 32, 64], SEL = 13; // SEL: selections per condition (first is the unmeasured start click)
+const $ = id => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d");
+let dpr = 1, W0 = 0, H0 = 0;
+let conds = [], ci = 0, cur = 0, prev = 0, sel = 0, last = null, t0 = 0, trials = [], results = [], running = false;
+
+function resize() {
+  dpr = window.devicePixelRatio || 1; W0 = innerWidth; H0 = innerHeight;
+  cv.width = Math.round(W0 * dpr); cv.height = Math.round(H0 * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+}
+addEventListener("resize", resize);
+
+const cond = () => conds[ci];
+const centre = i => { // target i on a ring whose diameter is the amplitude A
+  const a = 2 * Math.PI * i / N - Math.PI / 2, r = cond().A / 2;
+  return { x: W0 / 2 + r * Math.cos(a), y: H0 / 2 + r * Math.sin(a) };
+};
+
+function draw() {
+  ctx.clearRect(0, 0, W0, H0);
+  if (!running) return;
+  const { W } = cond();
+  for (let i = 0; i < N; i++) {
+    const p = centre(i), on = i === cur;
+    ctx.beginPath(); ctx.arc(p.x, p.y, W / 2, 0, 2 * Math.PI);
+    ctx.fillStyle = on ? "#4f8cff" : "#232838"; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = on ? "#bcd3ff" : "#3a4052"; ctx.stroke();
+  }
+  ctx.fillStyle = "#9aa3b8"; ctx.font = "14px system-ui,sans-serif"; ctx.textAlign = "left";
+  ctx.fillText(`Condition ${ci + 1}/${conds.length}  A=${cond().A} W=${cond().W}  selection ${sel + 1}/${SEL}`, 16, 26);
+}
+
+function begin() {
+  const label = $("label").value.trim();
+  if (!label) { $("label").focus(); return; }
+  conds = [];
+  for (const A of AMPS) for (const W of WIDTHS) conds.push({ A, W });
+  for (let i = conds.length - 1; i > 0; i--) { // Fisher-Yates shuffle
+    const j = Math.floor(Math.random() * (i + 1)); [conds[i], conds[j]] = [conds[j], conds[i]];
+  }
+  results = []; ci = 0; running = true;
+  $("start").classList.remove("on"); $("end").classList.remove("on");
+  startCond(); resize();
+}
+function startCond() { cur = 0; prev = 0; sel = 0; last = null; trials = []; }
+
+cv.addEventListener("pointerdown", e => {
+  if (!running || e.button !== 0) return;
+  const now = performance.now(), x = e.clientX, y = e.clientY, c = centre(cur);
+  if (sel > 0) {
+    const p = centre(prev), L = Math.hypot(c.x - p.x, c.y - p.y), ux = (c.x - p.x) / L, uy = (c.y - p.y) / L;
+    trials.push({
+      mt: now - t0, x, y,
+      miss: Math.hypot(x - c.x, y - c.y) > cond().W / 2,
+      dev: (x - c.x) * ux + (y - c.y) * uy,            // signed endpoint offset along task axis
+      dist: (x - last.x) * ux + (y - last.y) * uy      // actual movement along task axis
+    });
+  }
+  last = { x, y }; t0 = now; sel++;
+  if (sel >= SEL) { finishCond(); return; }
+  prev = cur; cur = (cur + Math.ceil(N / 2)) % N; // ISO pattern: always cross the circle
+  draw();
+});
+
+const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+function finishCond() {
+  const { A, W } = cond(), d = trials.map(t => t.dev), m = mean(d);
+  const sd = Math.sqrt(d.reduce((s, v) => s + (v - m) ** 2, 0) / (d.length - 1));
+  const We = 4.133 * sd, Ae = mean(trials.map(t => t.dist)), MT = mean(trials.map(t => t.mt));
+  // Throughput (MacKenzie; ISO 9241-411; Soukoreff & MacKenzie 2004): TP = IDe / MT, with
+  // IDe = log2(Ae / We + 1) and We = 4.133 * SD of endpoints along the task axis (bits per second).
+  const IDe = We > 0 ? Math.log2(Ae / We + 1) : NaN;
+  results.push({ A, W, We, Ae, IDe, MT, TP: IDe / (MT / 1000), err: 100 * trials.filter(t => t.miss).length / trials.length });
+  if (++ci < conds.length) { startCond(); draw(); } else { running = false; draw(); showResults(); }
+}
+
+const f = (v, d) => Number.isFinite(v) ? v.toFixed(d) : "n/a";
+const overall = () => mean(results.map(r => r.TP));
+function csv() {
+  const q = s => `"${s.replace(/"/g, '""')}"`, lab = q($("label").value.trim());
+  const rows = results.map(r => [lab, r.A, r.W, f(r.We, 2), f(r.Ae, 2), f(r.IDe, 3), f(r.MT, 1), f(r.TP, 3), f(r.err, 1)].join(","));
+  rows.push([lab, "overall", "", "", "", "", "", f(overall(), 3), ""].join(","));
+  return ["device,A,W,We,Ae,IDe,MT_ms,TP_bits_per_s,errors_pct", ...rows].join("\n");
+}
+function showResults() {
+  const rows = results.slice().sort((a, b) => a.A - b.A || a.W - b.W).map(r =>
+    `<tr>${[r.A, r.W, f(r.We, 1), f(r.IDe, 2), f(r.MT, 0), f(r.TP, 2), f(r.err, 1)].map(v => `<td>${v}</td>`).join("")}</tr>`).join("");
+  const el = $("end");
+  el.innerHTML = `<h2 style="margin:0"></h2><table><tr><th>A</th><th>W</th><th>We</th><th>IDe</th><th>MT (ms)</th><th>TP (bits/s)</th><th>Errors %</th></tr>${rows}</table>
+    <p><b>Mean throughput: ${f(overall(), 2)} bits/s</b></p>
+    <div><button id="copy">Copy as CSV</button> <button class="alt" id="again">Run again</button></div><p id="msg"></p>`;
+  el.querySelector("h2").textContent = "Results for " + $("label").value.trim();
+  el.classList.add("on");
+  $("again").onclick = reset;
+  $("copy").onclick = () => navigator.clipboard.writeText(csv()).then(
+    () => { $("msg").textContent = "Copied."; }, () => { $("msg").textContent = "Copy failed; the browser blocked clipboard access."; });
+}
+function reset() { running = false; $("end").classList.remove("on"); $("start").classList.add("on"); draw(); }
+
+$("go").onclick = begin;
+$("label").addEventListener("keydown", e => { if (e.key === "Enter") begin(); });
+addEventListener("keydown", e => { if (e.key === "Escape") reset(); });
+resize();
+</script></body></html>

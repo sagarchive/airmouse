@@ -1,0 +1,280 @@
+package dev.airmouse
+
+import android.animation.ObjectAnimator
+import android.animation.TimeInterpolator
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.os.Build
+import android.os.SystemClock
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+
+const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+
+/** Resolved design tokens (docs/design/modernist-tokens.css) for one theme. */
+class Palette(
+    val bg: Int, val sf: Int, val sf2: Int, val ink: Int, val mut: Int, val rule: Int,
+    val acc: Int, val accP: Int, val accInk: Int, val onAcc: Int, val accT: Int,
+)
+
+private fun argb(v: Long) = v.toInt()
+
+val LIGHT = Palette(
+    argb(0xFFF3F2F2), argb(0xFFEAE9E9), argb(0xFFD7D3D3), argb(0xFF201E1D), argb(0xFF605D5D), argb(0x66201E1D),
+    argb(0xFFEC3013), argb(0xFFAE1800), argb(0xFFAE1800), argb(0xFFFFFFFF), argb(0xFFFFE0D9),
+)
+// True black (OLED): black pixels are off, so it is darker and costs less battery than grey.
+// Surfaces sit just above black so the pad edge still reads; rules are a 20% white hairline.
+val DARK = Palette(
+    argb(0xFF000000), argb(0xFF0A0A0A), argb(0xFF1C1B1B), argb(0xFFF8F4F4), argb(0xFF9B9797), argb(0x33F8F4F4),
+    argb(0xFFFF563C), argb(0xFFFF9783), argb(0xFFFF9783), argb(0xFF000000), argb(0xFF3A120B),
+)
+
+fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+
+/** dp for sizes, but MATCH / WRAP pass through. */
+private fun Context.px(v: Int): Int = if (v < 0) v else dp(v)
+
+/** Adds [v] with a size in dp (or MATCH / WRAP) and margins in dp; returns [v]. */
+fun <T : View> LinearLayout.add(
+    v: T, w: Int = MATCH, h: Int = WRAP, weight: Float = 0f,
+    mt: Int = 0, mb: Int = 0, ms: Int = 0, me: Int = 0,
+): T {
+    addView(v, LinearLayout.LayoutParams(context.px(w), context.px(h), weight).apply {
+        topMargin = context.dp(mt); bottomMargin = context.dp(mb); marginStart = context.dp(ms); marginEnd = context.dp(me)
+    })
+    return v
+}
+
+/** 2dp rule: across a vertical box, or full-height inside a horizontal one. */
+fun LinearLayout.addRule(color: Int): View {
+    val line = View(context).apply { setBackgroundColor(color) }
+    return if (orientation == LinearLayout.VERTICAL) add(line, h = 2) else add(line, w = 2, h = MATCH)
+}
+
+/** Sets the text only when it changed, so frequent renders do not trigger layout. */
+fun TextView.put(t: String) {
+    if (text.toString() != t) text = t
+}
+
+/** Exposes selected / checked state to accessibility services. */
+fun View.state(on: Boolean, yes: String = "Selected", no: String = "Not selected") {
+    isSelected = on
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) stateDescription = if (on) yes else no
+}
+
+/** Hard-edged blink: full opacity for half a second, then 15% for half a second. Not started. */
+fun blinker(v: View): ObjectAnimator = ObjectAnimator.ofFloat(v, View.ALPHA, 1f, 0.15f).apply {
+    duration = 1000
+    repeatCount = ObjectAnimator.INFINITE
+    interpolator = TimeInterpolator { if (it < 0.5f) 0f else 1f }
+    v.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) = Unit
+        override fun onViewDetachedFromWindow(v: View) = cancel()
+    })
+}
+
+/** Builders for the design's components, tinted with one [Palette]. */
+class Kit(val ctx: Context, val p: Palette) {
+    fun dp(v: Int) = ctx.dp(v)
+    fun face(weight: Int): Typeface = Typeface.create(Typeface.SANS_SERIF, weight, false)
+
+    fun shape(fill: Int, stroke: Int = 0): Drawable = GradientDrawable().apply {
+        setColor(fill)
+        if (stroke != 0) setStroke(dp(2), stroke)
+    }
+
+    /** Flat fill that switches to [pressed] while touched. A fill of 0 is transparent. */
+    fun states(normal: Int, pressed: Int, stroke: Int = 0): Drawable = StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_pressed), shape(pressed, stroke))
+        addState(intArrayOf(), shape(normal, stroke))
+    }
+
+    fun box(vertical: Boolean = true, gravity: Int = Gravity.NO_GRAVITY) = LinearLayout(ctx).apply {
+        orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        this.gravity = gravity
+    }
+
+    fun label(
+        text: CharSequence, sp: Float, weight: Int = 400, color: Int = p.ink,
+        em: Float = 0f, lh: Float = 0f, caps: Boolean = false,
+    ): TextView = TextView(ctx).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        typeface = face(weight)
+        setTextColor(color)
+        letterSpacing = em
+        isAllCaps = caps
+        includeFontPadding = false
+        if (lh > 0f) lineHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp * lh, resources.displayMetrics).toInt()
+    }
+
+    fun icon(res: Int, color: Int = p.ink): ImageView = ImageView(ctx).apply {
+        setImageResource(res)
+        setColorFilter(color)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    fun primaryButton(text: String, iconRes: Int = 0, onClick: () -> Unit): View = box(false, Gravity.CENTER).apply {
+        minimumHeight = dp(64)
+        setPadding(dp(20), 0, dp(20), 0)
+        background = states(p.acc, p.accP)
+        add(label(text, 20f, 800, p.onAcc), w = WRAP)
+        if (iconRes != 0) add(icon(iconRes, p.onAcc), w = 20, h = 20, ms = 12)
+        setOnClickListener { onClick() }
+    }
+
+    fun secondaryButton(text: String, onClick: () -> Unit): View = box(false, Gravity.CENTER).apply {
+        minimumHeight = dp(56)
+        setPadding(dp(20), 0, dp(20), 0)
+        background = states(0, p.sf, p.rule)
+        add(label(text, 16f, 800), w = WRAP)
+        setOnClickListener { onClick() }
+    }
+
+    /** Borderless 48dp icon target with the pressed fill from the design. */
+    fun iconButton(res: Int, desc: String, onClick: () -> Unit): View = FrameLayout(ctx).apply {
+        minimumWidth = dp(48); minimumHeight = dp(48)
+        background = states(0, p.sf)
+        contentDescription = desc
+        addView(icon(res),FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+        setOnClickListener { onClick() }
+    }
+
+    /** Borderless text action, e.g. "Done" and "Change". */
+    fun textButton(text: String, sp: Float, hPad: Int, onClick: () -> Unit): View = label(text, sp, 800, p.accInk).apply {
+        gravity = Gravity.CENTER
+        setPadding(dp(hPad), 0, dp(hPad), 0)
+        background = states(0, p.sf)
+        setOnClickListener { onClick() }
+    }
+
+    fun badge(): TextView = label("PLANNED", 10f, 800, p.accInk, em = 0.1f).apply {
+        setBackgroundColor(p.accT)
+        setPadding(dp(6), dp(2), dp(6), dp(2))
+    }
+
+    /** Equal-width radio group inside a 2dp ink border. The setter takes the selected index. */
+    fun segmented(desc: String, labels: List<String>, onPick: (Int) -> Unit): Pair<View, (Int) -> Unit> {
+        val cells = labels.mapIndexed { i, l ->
+            label(l, 15f, 800).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(8), 0, dp(8), 0)
+                setOnClickListener { onPick(i) }
+            }
+        }
+        val group = box(false).apply {
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+            background = shape(0, p.ink)
+            contentDescription = desc
+        }
+        cells.forEachIndexed { i, c ->
+            if (i > 0) group.addRule(p.ink)
+            group.add(c, w = 0, h = 48, weight = 1f)
+        }
+        return group to { sel ->
+            cells.forEachIndexed { i, c ->
+                c.setBackgroundColor(if (i == sel) p.ink else 0)
+                c.setTextColor(if (i == sel) p.bg else p.ink)
+                c.state(i == sel)
+            }
+        }
+    }
+
+    /** Title, large value and two 56dp square buttons. The setter takes the value text. */
+    fun stepper(title: String, decDesc: String, incDesc: String, onStep: (Int) -> Unit): Pair<View, (String) -> Unit> {
+        val value = label("", 26f, 800, lh = 1.1f)
+        val row = box(false, Gravity.CENTER_VERTICAL).apply {
+            minimumHeight = dp(80)
+            setPadding(dp(24), 0, dp(24), 0)
+        }
+        val text = row.add(box(), w = 0, weight = 1f)
+        text.add(label(title, 13f, 600, p.mut), w = WRAP)
+        text.add(value, w = WRAP)
+        listOf(Triple(R.drawable.ic_minus, decDesc, -1), Triple(R.drawable.ic_plus, incDesc, 1)).forEach { (res, desc, dir) ->
+            val b = FrameLayout(ctx).apply {
+                background = states(0, p.sf, p.ink)
+                contentDescription = desc
+                addView(icon(res),FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                setOnClickListener { onStep(dir) }
+            }
+            row.add(b, w = 56, h = 56, ms = 12)
+        }
+        return row to { value.text = it }
+    }
+
+    /** Row with title, sub text and a switch. A [planned] row is badged and disabled. The setter takes the value. */
+    fun switch(title: String, sub: String, planned: Boolean, onToggle: (Boolean) -> Unit): Pair<View, (Boolean) -> Unit> {
+        val toggle = Toggle(ctx, p)
+        val row = box(false, Gravity.CENTER_VERTICAL).apply {
+            minimumHeight = dp(72)
+            setPadding(dp(24), dp(8), dp(24), dp(8))
+        }
+        val text = row.add(box(), w = 0, weight = 1f)
+        val head = text.add(box(false, Gravity.CENTER_VERTICAL))
+        head.add(label(title, 16f, 600), w = WRAP)
+        if (planned) head.add(badge(), w = WRAP, ms = 8)
+        text.add(label(sub, 13f, 400, p.mut), w = WRAP, mt = 2)
+        row.add(toggle, w = 52, h = 32, ms = 12)
+        if (planned) {
+            toggle.alpha = 0.45f
+            row.isEnabled = false
+        } else {
+            row.setOnClickListener { onToggle(!toggle.on) }
+        }
+        return row to { on -> toggle.on = on; row.state(on, "On", "Off") }
+    }
+}
+
+/** 52 x 32dp square switch: 2dp ink border, 20dp knob that slides right when on. */
+class Toggle(ctx: Context, private val p: Palette) : View(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val paint = Paint()
+    var on = false
+        set(v) { field = v; invalidate() }
+
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension((52 * d).toInt(), (32 * d).toInt())
+
+    override fun onDraw(c: Canvas) {
+        paint.style = Paint.Style.FILL
+        paint.color = if (on) p.ink else 0
+        c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2 * d
+        paint.color = p.ink
+        c.drawRect(d, d, width - d, height - d, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = if (on) p.bg else p.ink
+        val left = (if (on) 26 else 6) * d
+        c.drawRect(left, 6 * d, left + 20 * d, 26 * d, paint)
+    }
+}
+
+/** Indeterminate 2dp bar: a 35%-wide accent block sliding across a rule-coloured track. */
+class SlideBar(ctx: Context, private val p: Palette) : View(ctx) {
+    private val paint = Paint()
+
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), context.dp(2))
+
+    override fun onDraw(c: Canvas) {
+        paint.color = p.rule
+        c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        val bw = width * 0.35f
+        val x = (-1f + 4f * (SystemClock.uptimeMillis() % 1400) / 1400f) * bw
+        paint.color = p.acc
+        c.drawRect(x, 0f, x + bw, height.toFloat(), paint)
+        postInvalidateOnAnimation()
+    }
+}

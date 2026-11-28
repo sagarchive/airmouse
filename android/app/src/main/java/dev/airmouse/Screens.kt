@@ -1,0 +1,619 @@
+package dev.airmouse
+
+import android.content.Context
+import android.os.Build
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import java.util.Locale
+
+/** Per-OS labels for the three-finger swipes: entries 0-3 are the actions, 4-7 the shortcuts they send. */
+private val MEDIA = listOf(
+    Triple(R.drawable.ic_prev, Hid.PREV, "Previous track"),
+    Triple(R.drawable.ic_play, Hid.PLAY_PAUSE, "Play or pause"),
+    Triple(R.drawable.ic_next, Hid.NEXT, "Next track"),
+    Triple(R.drawable.ic_mute, Hid.MUTE, "Mute"),
+    Triple(R.drawable.ic_vol_down, Hid.VOL_DOWN, "Volume down"),
+    Triple(R.drawable.ic_vol_up, Hid.VOL_UP, "Volume up"),
+    Triple(R.drawable.ic_bright_down, Hid.BRIGHT_DOWN, "Brightness down"),
+    Triple(R.drawable.ic_bright_up, Hid.BRIGHT_UP, "Brightness up"),
+)
+
+private val LEGEND = listOf("Tap" to "click", "Hold" to "drag", "Two-finger tap" to "right click", "Right strip" to "scroll")
+
+val HELP_SHORTCUTS: Map<String, List<String>> = mapOf(
+    "macOS" to listOf("Next Space", "Previous Space", "Mission Control", "App Exposé", "⌃→", "⌃←", "⌃↑", "⌃↓"),
+    "Windows" to listOf("Next desktop", "Previous desktop", "Task View", "Show desktop", "Ctrl Win →", "Ctrl Win ←", "Win Tab", "Win D"),
+    "Linux" to listOf("Next workspace", "Previous workspace", "Overview", "Show desktop", "Ctrl Alt →", "Ctrl Alt ←", "Super", "Super D"),
+)
+
+private val OSES = listOf("macOS", "Windows", "Linux")
+
+/** "%s" is this phone's Bluetooth name. */
+private val PAIR_STEPS = mapOf(
+    "macOS" to "System Settings → Bluetooth → %s → Connect",
+    "Windows" to "Settings → Bluetooth & devices → Add device → Bluetooth → %s",
+    // BlueZ only lets a paired *and trusted* HID device reconnect on its own.
+    "Linux" to "Settings → Bluetooth → %s, then in a terminal: bluetoothctl trust <phone address>",
+)
+
+private class Notice(val kicker: String, val heading: String, val body: String, val primary: String, val secondary: String?)
+
+private val NOTICES = mapOf(
+    Screen.PERM to Notice(
+        "Permission needed", "Allow Nearby devices to continue.",
+        "AirMouse uses Bluetooth only to act as a mouse and keyboard. Android stopped asking, so turn it on in app settings.",
+        "Open app settings", "Ask again",
+    ),
+    Screen.BT_OFF to Notice(
+        "Bluetooth off", "Bluetooth is off.",
+        "Turn it on and AirMouse reconnects to your last computer by itself.", "Turn on Bluetooth", null,
+    ),
+    Screen.UNSUPPORTED to Notice(
+        "Not supported", "This phone can’t act as a mouse.",
+        "Its Android build doesn’t include the Bluetooth HID device profile (needs Android 9+, and some makers remove it). Nothing on the computer can change this.",
+        "Close AirMouse", null,
+    ),
+)
+
+private class Tab(val screen: Screen, val label: String, val desc: String, val tool: String)
+
+private val TABS = listOf(
+    Tab(Screen.PAD, "Trackpad", "Trackpad mode", "pad"),
+    Tab(Screen.AIR, "Air mouse", "Air mouse mode", "air"),
+    Tab(Screen.KEYS, "Keyboard", "Keyboard", "keys"),
+)
+
+private val MODS = listOf("shift", "ctrl", "alt", "meta")
+
+// Keyboard grid, row 1 after the four modifiers; row 2 on its own. 6 equal cells per row.
+private val ROW1_KEYS = listOf("esc" to "Escape", "tab" to "Tab")
+private val ROW2_KEYS = listOf(
+    "←" to "Left arrow", "↑" to "Up arrow", "↓" to "Down arrow", "→" to "Right arrow",
+    "⌫" to "Backspace", "⏎" to "Enter",
+)
+
+private val GESTURES = listOf(
+    "One finger" to "Move pointer", "Tap" to "Click", "Double tap" to "Double click",
+    "Tap, then touch and drag" to "Drag", "Two fingers" to "Scroll · keeps gliding",
+    "Two-finger tap" to "Right click", "Three-finger tap" to "Middle click", "Pinch" to "Zoom",
+)
+private val SWIPES = listOf("Three fingers ←", "Three fingers →", "Three fingers ↑", "Three fingers ↓")
+
+/** Modifier key face for the connected computer's OS: icon (or 0) + name, as printed on its keyboards. */
+private fun modFace(name: String, os: String): Pair<Int, String> = when (name) {
+    "shift" -> R.drawable.ic_key_shift to "Shift"
+    "ctrl" -> 0 to "Ctrl"
+    "alt" -> if (os == "macOS") R.drawable.ic_key_option to "Opt" else 0 to "Alt"
+    else -> when (os) {
+        "macOS" -> R.drawable.ic_key_cmd to "Cmd"
+        "Windows" -> R.drawable.ic_key_win to "Win"
+        else -> R.drawable.ic_key_super to "Super"
+    }
+}
+
+/**
+ * Builds one screen's view tree. Everything that depends on [UiState] is set by binders, which the
+ * caller runs after the build and again on every render while the screen stays the same.
+ * [pad] and [field] are shared instances: they are detached from the previous tree and reused.
+ */
+class Builder(
+    private val k: Kit,
+    private val a: UiActions,
+    private val pad: PadView,
+    private val field: EditText,
+) {
+    val binders = mutableListOf<(UiState) -> Unit>()
+    private val p = k.p
+
+    private fun bind(f: (UiState) -> Unit) { binders += f }
+    private fun dp(v: Int) = k.dp(v)
+    private fun TextView.centered() = apply { gravity = Gravity.CENTER_HORIZONTAL }
+    private fun <T : View> T.adopt(): T { (parent as? ViewGroup)?.removeView(this); return this }
+    private fun LinearLayout.spacer() = add(View(k.ctx), h = 0, weight = 1f)
+    private fun LinearLayout.addRow(v: View) { add(v); addRule(p.rule) }
+
+    fun build(screen: Screen): View = when (screen) {
+        Screen.ONBOARD -> onboard()
+        Screen.PERM, Screen.BT_OFF, Screen.UNSUPPORTED -> notice(NOTICES.getValue(screen))
+        Screen.PAIR -> pair()
+        Screen.COMPUTERS -> computers()
+        Screen.PAD, Screen.AIR, Screen.KEYS -> inUse(screen)
+        Screen.SETTINGS -> settings()
+        Screen.HELP -> help()
+    }
+
+    private fun glyph(res: Int, tint: Int, fill: Int, stroke: Int) = FrameLayout(k.ctx).apply {
+        background = k.shape(fill, stroke)
+        addView(k.icon(res, tint), FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+    }
+
+    private fun onboard(): View = k.box(gravity = Gravity.CENTER_HORIZONTAL).apply {
+        setPadding(dp(24), dp(48), dp(24), dp(24))
+        // The app icon tile: its own light ground keeps the black cursor visible in dark mode too.
+        add(android.widget.ImageView(pad.context).apply {
+            setImageResource(R.drawable.ic_launcher_foreground)
+            setBackgroundColor(0xFFF3F2F2.toInt())
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            contentDescription = "AirMouse"
+        }, w = 72, h = 72)
+        add(k.label("AirMouse", 12f, 800, p.accInk, em = 0.14f, caps = true).centered(), mt = 24)
+        add(k.label("Your phone,\nas a mouse.", 44f, 800, em = -0.025f, lh = 1f).centered(), mt = 12)
+        add(
+            k.label("Pairs as a standard Bluetooth mouse and keyboard. Nothing to install on the computer. No account, no internet.", 16f, 400, p.mut, lh = 1.5f)
+                .centered().apply { maxWidth = dp(320) },
+            w = WRAP, mt = 20,
+        )
+        spacer()
+        addRule(p.rule)
+        listOf("01" to "Allow Bluetooth access", "02" to "Pair from your computer", "03" to "Keep your eyes on the screen").forEach { (n, t) ->
+            val row = k.box(false, Gravity.CENTER_VERTICAL).apply { setPadding(0, dp(16), 0, dp(16)) }
+            row.add(k.label(n, 16f, 800, p.accInk), w = 48)
+            row.add(k.label(t, 16f, 600), w = WRAP)
+            addRow(row)
+        }
+        add(k.primaryButton("Allow Bluetooth access", R.drawable.ic_arrow_right) { a.nav("allow") }, mt = 24)
+    }
+
+    private fun notice(n: Notice): View = k.box(gravity = Gravity.CENTER_HORIZONTAL).apply {
+        setPadding(dp(24), dp(48), dp(24), dp(24))
+        add(glyph(R.drawable.ic_alert, p.accInk, p.accT, 0), w = 72, h = 72, mt = 72)
+        add(k.label(n.kicker, 12f, 800, p.accInk, em = 0.14f, caps = true).centered(), mt = 24)
+        add(k.label(n.heading, 34f, 800, em = -0.02f, lh = 1.08f).centered(), mt = 12)
+        add(k.label(n.body, 16f, 400, p.mut, lh = 1.5f).centered().apply { maxWidth = dp(330) }, w = WRAP, mt = 16)
+        spacer()
+        n.secondary?.let { add(k.secondaryButton(it) { a.nav("noticeSecondary") }, mb = 12) }
+        add(k.primaryButton(n.primary) { a.nav("noticePrimary") })
+    }
+
+    private fun osPicker(desc: String): View {
+        val (view, select) = k.segmented(desc, OSES) { a.setOs(OSES[it]) }
+        bind { select(OSES.indexOf(it.os)) }
+        return view
+    }
+
+    private fun pair(): View = k.box().apply {
+        val bar = add(k.box(false, Gravity.CENTER_VERTICAL).apply { setPadding(dp(4), 0, dp(4), 0) }, h = 56)
+        bar.add(k.iconButton(R.drawable.ic_back, "Back") { a.nav("computers") }, w = 48, h = 48)
+        val body = add(k.box().apply { setPadding(dp(24), dp(8), dp(24), 0) })
+        val status = body.add(k.box(false, Gravity.CENTER))
+        val square = status.add(View(k.ctx).apply { setBackgroundColor(p.acc) }, w = 10, h = 10, me = 8)
+        blinker(square).start()
+        val countdown = status.add(k.label("", 12f, 800, p.accInk, em = 0.14f), w = WRAP)
+        body.add(k.label("Pair from your computer", 30f, 800, em = -0.015f, lh = 1.05f).centered(), mt = 14)
+        val nameBox = body.add(k.box(), mt = 24)
+        nameBox.addRule(p.ink)
+        val inner = nameBox.add(k.box(gravity = Gravity.CENTER_HORIZONTAL).apply {
+            setBackgroundColor(p.sf)
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+        })
+        inner.add(k.label("Choose this name in its Bluetooth list", 13f, 400, p.mut).centered())
+        val phone = inner.add(k.label("", 28f, 800, em = -0.01f).centered(), mt = 4)
+        body.add(osPicker("Computer type"), mt = 24)
+        val steps = body.add(k.label("", 15f, 600, lh = 1.5f).centered(), mt = 16)
+        spacer()
+        val foot = add(k.box().apply { setPadding(dp(24), 0, dp(24), dp(24)) })
+        foot.add(SlideBar(k.ctx, p), h = 2)
+        foot.add(k.label("Waiting for your computer…", 14f, 400, p.mut).centered(), mt = 12, mb = 16)
+        foot.add(k.secondaryButton("Stop pairing") { a.nav("stopPair") })
+        bind { s ->
+            countdown.put(String.format(Locale.ROOT, "DISCOVERABLE · %d:%02d", s.discoverableLeft / 60, s.discoverableLeft % 60))
+            phone.put(s.phoneName)
+            steps.put(PAIR_STEPS[s.os].orEmpty().replace("%s", s.phoneName))
+        }
+    }
+
+    private fun computers(): View = k.box().apply {
+        val head = add(k.box(gravity = Gravity.CENTER_HORIZONTAL).apply { setPadding(dp(24), dp(32), dp(24), dp(20)) })
+        head.add(k.label("Computers", 28f, 800, em = -0.015f).centered())
+        head.add(k.label("Paired with this phone. Phones and headphones are hidden.", 14f, 400, p.mut).centered(), mt = 6)
+        addRule(p.ink)
+        val list = k.box()
+        add(ScrollView(k.ctx).apply { addView(list) }, h = 0, weight = 1f)
+        val foot = add(k.box().apply { setPadding(dp(24), dp(12), dp(24), dp(24)) })
+        foot.add(k.label("Reconnects to the last computer on launch.", 13f, 400, p.mut).centered(), mb = 12)
+        foot.add(k.primaryButton("Pair a new computer", R.drawable.ic_plus) { a.nav("pair") })
+        var shown: List<Computer>? = null
+        bind { s ->
+            if (s.computers != shown) {
+                shown = s.computers
+                list.removeAllViews()
+                s.computers.forEach { list.addRow(computerRow(it)) }
+            }
+        }
+    }
+
+    private fun computerRow(c: Computer): View = k.box(false, Gravity.CENTER_VERTICAL).apply {
+        minimumHeight = dp(80)
+        setPadding(dp(24), 0, dp(16), 0)
+        background = k.states(0, p.sf)
+        contentDescription = "${c.name}, ${c.os}"
+        val col = add(k.box(), w = 0, weight = 1f)
+        col.add(k.label(c.os, 11f, 800, p.mut, em = 0.12f, caps = true), w = WRAP)
+        col.add(k.label(c.name, 18f, 600), mt = 2)
+        col.add(k.label(c.status, 13f, if (c.connecting) 600 else 400, if (c.connecting) p.accInk else p.mut), mt = 2)
+        add(k.icon(R.drawable.ic_chevron_right), w = 20, h = 20, ms = 12)
+        setOnClickListener { a.pick(c.address) }
+    }
+
+    // ---- in use: PAD, AIR, KEYS ----
+
+    private fun inUse(screen: Screen): View = k.box().apply {
+        // Keys drops the header: its own "Typing to <computer>" row names the computer, and on small
+        // phones those 56dp decide whether the modifier and arrow rows fit above the keyboard.
+        if (screen != Screen.KEYS) header()
+        tabs(screen)
+        when (screen) {
+            Screen.AIR -> { mediaRow(); airPanel() } // media keys on top; the panel itself clicks
+            Screen.KEYS -> { mediaRow(); addView(pad.adopt(), LinearLayout.LayoutParams(MATCH, 0, 1f)); keyboardPanel() }
+            // Full-size pad: edge to edge. The system bars are hidden on this screen and the pad
+            // excludes itself from the Back gesture, so edge swipes reach the pad (Ui.applySystemBars, PadView).
+            else -> { mediaRow(); addView(pad.adopt(), LinearLayout.LayoutParams(MATCH, 0, 1f)); clickBar(gap = 0) }
+        }
+        bind { s ->
+            pad.retry = s.retrying
+            pad.debugText = if (s.debug) s.debugText else null
+        }
+    }
+
+    private fun LinearLayout.header() {
+        val bar = add(k.box(false, Gravity.CENTER_VERTICAL).apply { setPadding(dp(24), 0, dp(4), 0) }, h = 56)
+        val dot = bar.add(View(k.ctx), w = 10, h = 10, me = 12)
+        val blink = blinker(dot)
+        val col = bar.add(k.box(), w = 0, weight = 1f)
+        col.setOnClickListener { a.nav("computers") } // tapping the name also switches computers
+        val name = col.add(k.label("", 16f, 600).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+        val sub = col.add(k.label("", 12f), mt = 1)
+        bar.add(k.iconButton(R.drawable.ic_laptop, "Switch computer") { a.nav("computers") }, w = 48, h = 48)
+        bar.add(k.iconButton(R.drawable.ic_settings, "Settings") { a.nav("settings") }, w = 48, h = 48)
+        bind { s ->
+            name.put(s.computerName)
+            dot.setBackgroundColor(if (s.retrying) p.acc else p.ink)
+            if (s.retrying) { if (!blink.isStarted) blink.start() } else { blink.cancel(); dot.alpha = 1f }
+            sub.put(if (s.retrying) "Reconnecting · every 3 s" else "Connected · ${s.os}")
+            sub.setTextColor(if (s.retrying) p.accInk else p.mut)
+            sub.typeface = k.face(if (s.retrying) 600 else 400)
+        }
+    }
+
+    private fun LinearLayout.tabs(screen: Screen) {
+        addRule(p.rule)
+        val row = add(k.box(false), h = 52)
+        TABS.forEachIndexed { i, t ->
+            if (i > 0) row.addRule(p.rule)
+            val on = t.screen == screen
+            val cell = k.label(t.label, 15f, 800, if (on) p.bg else p.ink).apply {
+                gravity = Gravity.CENTER
+                setBackgroundColor(if (on) p.ink else 0)
+                contentDescription = t.desc
+                state(on)
+                setOnClickListener { a.tool(t.tool) }
+            }
+            row.add(cell, w = 0, h = MATCH, weight = 1f)
+        }
+        addRule(p.rule)
+    }
+
+    private fun LinearLayout.clickBar(gap: Int = 12) {
+        // Landscape is short: a 64dp click bar leaves the pad most of the height.
+        val landscape = k.ctx.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val bar = add(k.box(), h = if (landscape) 64 else 104, mt = gap)
+        bar.addRule(p.rule)
+        val row = bar.add(k.box(false), h = 0, weight = 1f)
+        row.clickCell("LEFT", Hid.LEFT, "Left click. Hold and move on the pad to drag.")
+        row.addRule(p.rule)
+        row.clickCell("RIGHT", Hid.RIGHT, "Right click")
+    }
+
+    private fun LinearLayout.clickCell(title: String, bit: Int, desc: String) {
+        val cell = k.label(title, 14f, 800, em = 0.1f).apply {
+            gravity = Gravity.CENTER
+            background = k.states(p.sf, p.sf2)
+            contentDescription = desc
+            setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { v.isPressed = true; a.button(bit, true) }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v.isPressed = false; a.button(bit, false) }
+                }
+                true
+            }
+        }
+        add(cell, w = 0, h = MATCH, weight = 1f)
+    }
+
+    private fun LinearLayout.airPanel() {
+        val panel = DotGrid(k.ctx, p)
+        val left = panel.add(k.box(gravity = Gravity.CENTER), w = 0, h = MATCH, weight = 1f)
+        left.add(Reticle(k.ctx, p), w = 168, h = 168)
+        val chip = left.add(k.box(false, Gravity.CENTER_VERTICAL).apply {
+            setBackgroundColor(p.sf)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+        }, w = WRAP, mt = 28)
+        val dot = View(k.ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(p.acc) } }
+        chip.add(dot, w = 6, h = 6, me = 10)
+        val pct = chip.add(k.label("", 11f, 800, p.mut, em = 0.18f), w = WRAP)
+        left.add(legend(), w = WRAP, mt = 20)
+        panel.add(wheelStrip(), w = 48, h = MATCH)
+        left.contentDescription = "Air mouse panel. Tap to click, hold to drag, two-finger tap to right click."
+        left.setOnTouchListener { _, e -> a.airTouch(e); true }
+        // Full screen like the pad: edge to edge, and edge swipes belong to the panel, not Back.
+        addView(panel, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        panel.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ ->
+            if (android.os.Build.VERSION.SDK_INT >= 29) v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, r - l, b - t))
+        }
+        bind { pct.put("AIR · ${it.airPct}%") }
+    }
+
+    /** Media, volume and brightness keys for the computer: the remote-control row of Air mode. */
+    private fun LinearLayout.mediaRow() {
+        val row = add(k.box(false), h = 48)
+        MEDIA.forEachIndexed { i, (icon, usage, label) ->
+            if (i > 0) row.addRule(p.rule)
+            row.add(k.iconButton(icon, label) { a.media(usage) }, w = 0, h = MATCH, weight = 1f)
+        }
+        addRule(p.rule)
+    }
+
+    /** One gesture per line: what you do on the left, what the computer does on the right. */
+    private fun legend(): View = k.box(gravity = Gravity.CENTER_HORIZONTAL).apply {
+        LEGEND.forEach { (gesture, result) ->
+            add(k.label("$gesture · $result", 11f, 600, p.mut, em = 0.06f).centered(), w = WRAP, mt = 4)
+        }
+    }
+
+    private fun wheelStrip(): View {
+        val strip = k.box(false)
+        strip.contentDescription = "Scroll wheel. Drag up or down."
+        strip.addRule(p.rule)
+        val col = strip.add(k.box(gravity = Gravity.CENTER_HORIZONTAL).apply {
+            setBackgroundColor(p.sf)
+            setPadding(0, dp(16), 0, dp(16))
+        }, w = 0, h = MATCH, weight = 1f)
+        col.add(k.icon(R.drawable.ic_chevron_up), w = 16, h = 16)
+        col.add(Dashes(k.ctx, p), w = 16, h = 0, weight = 1f, mt = 12, mb = 12)
+        col.add(k.icon(R.drawable.ic_chevron_down), w = 16, h = 16)
+        var lastY = 0f
+        strip.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> lastY = e.y
+                MotionEvent.ACTION_MOVE -> { a.wheel(e.y - lastY); lastY = e.y }
+            }
+            true
+        }
+        return strip
+    }
+
+    /** Field, then a 2 × 6 grid: modifiers + esc/tab, arrows + ⌫/⏎. Even rows, no spare space. */
+    private fun LinearLayout.keyboardPanel() {
+        val panel = add(k.box())
+        panel.addRule(p.rule)
+        panel.add(field.adopt(), h = 52, ms = 16, me = 16, mt = 8, mb = 8)
+        panel.addRule(p.rule)
+        val row1 = panel.add(k.box(false), h = 48)
+        // Each modifier key: [icon][5dp][word], centred as one unit both ways. Ctrl/Alt have no icon.
+        class ModCell(val box: LinearLayout, val icon: android.widget.ImageView, val word: TextView)
+        val cells = MODS.mapIndexed { i, name ->
+            if (i > 0) row1.addRule(p.rule)
+            val box = row1.add(k.box(false, Gravity.CENTER).apply { setOnClickListener { a.mod(name) } }, w = 0, h = MATCH, weight = 1f)
+            val icon = box.add(k.icon(R.drawable.ic_key_shift), w = 16, h = 16, me = 5)
+            val word = box.add(k.label("", 13f, 800).apply { includeFontPadding = false }, w = WRAP)
+            ModCell(box, icon, word)
+        }
+        ROW1_KEYS.forEach { (label, desc) -> row1.addRule(p.rule); row1.keyCell(label, desc) }
+        panel.addRule(p.rule)
+        val row2 = panel.add(k.box(false), h = 48)
+        ROW2_KEYS.forEachIndexed { i, (label, desc) -> if (i > 0) row2.addRule(p.rule); row2.keyCell(label, desc) }
+        bind { s ->
+            field.hint = "Type to ${s.computerName.ifEmpty { "computer" }} · US layout"
+            MODS.forEachIndexed { i, name ->
+                val on = name in s.heldMods
+                val cell = cells[i]
+                val (icon, label) = modFace(name, s.os)
+                val fg = if (on) p.bg else p.ink
+                cell.box.setBackgroundColor(if (on) p.ink else 0)
+                cell.word.put(label)
+                cell.word.setTextColor(fg)
+                cell.icon.visibility = if (icon == 0) View.GONE else View.VISIBLE
+                if (icon != 0) { cell.icon.setImageResource(icon); cell.icon.setColorFilter(fg) }
+                cell.box.contentDescription = "$label modifier, sticky"
+                cell.box.state(on, "Held", "Not held")
+            }
+        }
+    }
+
+    private fun LinearLayout.keyCell(label: String, desc: String) {
+        add(k.label(label, 15f, 600).apply {
+            gravity = Gravity.CENTER
+            background = k.states(0, p.sf)
+            contentDescription = desc
+            setOnClickListener { a.key(label) }
+        }, w = 0, h = MATCH, weight = 1f)
+    }
+
+    // ---- settings and help ----
+
+    private fun LinearLayout.topBar(title: String): LinearLayout {
+        val bar = add(k.box(false, Gravity.CENTER_VERTICAL).apply { setPadding(dp(4), 0, dp(4), 0) }, h = 56)
+        bar.add(k.iconButton(R.drawable.ic_back, "Back") { a.nav("back") }, w = 48, h = 48)
+        bar.add(k.label(title, 20f, 800), w = WRAP, ms = 4)
+        addRule(p.ink)
+        return bar
+    }
+
+    private fun LinearLayout.section(title: String, control: View, note: String? = null) {
+        val s = add(k.box().apply { setPadding(dp(24), dp(16), dp(24), dp(16)) })
+        s.add(k.label(title, 12f, 800, p.mut, em = 0.12f), w = WRAP)
+        s.add(control, mt = 10)
+        note?.let { s.add(k.label(it, 13f, 400, p.mut), w = WRAP, mt = 10) }
+        addRule(p.rule)
+    }
+
+    private fun LinearLayout.toggleRow(
+        title: String, sub: String, planned: Boolean = false,
+        onToggle: (Boolean) -> Unit = {}, value: (UiState) -> Boolean,
+    ) {
+        val (row, set) = k.switch(title, sub, planned, onToggle)
+        addRow(row)
+        bind { set(value(it)) }
+    }
+
+    private fun settings(): View = k.box().apply {
+        topBar("Settings")
+        val list = k.box()
+        add(ScrollView(k.ctx).apply { addView(list) }, h = 0, weight = 1f)
+
+        val current = k.box(false, Gravity.CENTER_VERTICAL).apply {
+            minimumHeight = dp(72)
+            setPadding(dp(24), 0, dp(8), 0)
+        }
+        val info = current.add(k.box(), w = 0, weight = 1f)
+        val name = info.add(k.label("", 17f, 600), w = WRAP)
+        val link = info.add(k.label("", 13f, 400, p.mut), w = WRAP)
+        current.add(k.textButton("Change", 15f, 16) { a.nav("computers") }, w = WRAP, h = 48)
+        list.addRow(current)
+
+        list.section("SHORTCUTS FOR", osPicker("Shortcuts for"), "Remembered for this computer")
+        listOf("Air speed" to "air", "Pad speed" to "pad").forEach { (title, which) ->
+            val (row, set) = k.stepper(title, "Lower $which speed", "Raise $which speed") { a.speed(which, it) }
+            list.addRow(row)
+            bind { set("${if (which == "air") it.airPct else it.padPct}%") }
+        }
+        val (scroll, selectScroll) = k.segmented("Scroll direction", listOf("Natural", "Traditional")) { a.setNatural(it == 0) }
+        list.section("SCROLL DIRECTION", scroll)
+        list.toggleRow("Haptic on click", "A short tick on every click", onToggle = a::setHaptics) { it.haptics }
+        list.toggleRow("Hold to move", "Air mode: pointer moves only while your thumb rests on the panel", onToggle = a::setClutch) { it.clutch }
+        list.toggleRow("Show touch debug", "Finger count and last gesture on the pad", onToggle = a::setDebug) { it.debug }
+
+        val guide = k.box(false, Gravity.CENTER_VERTICAL).apply {
+            minimumHeight = dp(64)
+            setPadding(dp(24), 0, dp(16), 0)
+            background = k.states(0, p.sf)
+            setOnClickListener { a.nav("help") }
+        }
+        guide.add(k.label("Gesture guide", 16f, 600), w = 0, weight = 1f)
+        guide.add(k.icon(R.drawable.ic_chevron_right), w = 20, h = 20)
+        list.addRow(guide)
+        list.add(k.label("AirMouse 0.2 · works offline · no account", 13f, 400, p.mut).apply { setPadding(dp(24), dp(16), dp(24), dp(16)) })
+
+        bind { s ->
+            name.put(s.computerName)
+            link.put(if (s.retrying) "Reconnecting" else "Connected")
+            selectScroll(if (s.natural) 0 else 1)
+        }
+    }
+
+    private fun help(): View = k.box().apply {
+        val bar = topBar("Gestures")
+        val os = bar.add(k.label("", 13f, 600, p.mut).apply { gravity = Gravity.END }, w = 0, weight = 1f)
+        os.setPadding(0, 0, dp(20), 0)
+        val list = k.box()
+        add(ScrollView(k.ctx).apply { addView(list) }, h = 0, weight = 1f)
+        GESTURES.forEach { (g, r) -> list.helpRow(g, r) }
+        val swipes = SWIPES.map { list.helpRow(it, "", "") }
+        list.helpRow("Air mode · turn wrist", "Move pointer")
+        bind { s ->
+            os.put(s.os)
+            val labels = HELP_SHORTCUTS[s.os].orEmpty()
+            swipes.forEachIndexed { i, (action, keys) ->
+                action.put(labels.getOrElse(i) { "" })
+                keys.put(labels.getOrElse(i + 4) { "" })
+            }
+        }
+    }
+
+    /** [keys] null hides the second line; "" keeps it for rows filled in by a binder. */
+    private fun LinearLayout.helpRow(gesture: String, result: String, keys: String? = null): Pair<TextView, TextView> {
+        val row = k.box(false).apply { setPadding(dp(24), dp(12), dp(24), dp(12)) }
+        row.add(k.label(gesture, 15f, 600, lh = 1.3f), w = 0, weight = 1f, me = 12)
+        val right = row.add(k.box(gravity = Gravity.END), w = 0, weight = 1f)
+        val action = right.add(k.label(result, 14f, 400, lh = 1.3f).apply { gravity = Gravity.END })
+        val shortcut = right.add(k.label(keys.orEmpty(), 12f, 400, p.mut).apply {
+            gravity = Gravity.END
+            visibility = if (keys == null) View.GONE else View.VISIBLE
+        })
+        addRow(row)
+        return action to shortcut
+    }
+}
+
+/** Air panel surface: sf fill, a 16dp grid of 1dp rule-coloured dots centred on the panel, 2dp rule border. */
+private class DotGrid(ctx: Context, private val p: Palette) : LinearLayout(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    init {
+        setWillNotDraw(false)
+        setPadding(ctx.dp(2), ctx.dp(2), ctx.dp(2), ctx.dp(2))
+    }
+
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        paint.style = Paint.Style.FILL
+        paint.color = p.sf
+        c.drawRect(0f, 0f, w, h, paint)
+        paint.color = p.rule
+        val step = 16 * d
+        var y = (h / 2) % step
+        while (y < h) {
+            var x = (w / 2) % step
+            while (x < w) { c.drawCircle(x, y, d, paint); x += step }
+            y += step
+        }
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2 * d
+        c.drawRect(d, d, w - d, h - d, paint)
+    }
+}
+
+/** Opacity of the design's masks at position [t] (0..1): 0 at both ends, 1 once [edge] away from them. */
+private fun fade(t: Float, edge: Float = 0.35f) = (minOf(t, 1f - t, edge) / edge).coerceAtLeast(0f)
+
+/** Dotted crosshair with the accent dot and its 8dp, 18% ring at the centre. */
+private class Reticle(ctx: Context, private val p: Palette) : View(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(c: Canvas) {
+        val cx = width / 2f
+        val cy = height / 2f
+        paint.color = p.ink
+        for (i in -7..7) {
+            val off = i * 12 * d
+            paint.alpha = (255 * fade((cx + off) / width)).toInt()
+            c.drawCircle(cx + off, cy, 1.6f * d, paint)
+            paint.alpha = (255 * fade((cy + off) / height)).toInt()
+            c.drawCircle(cx, cy + off, 1.6f * d, paint)
+        }
+        paint.color = p.acc
+        paint.alpha = 46
+        c.drawCircle(cx, cy, 17 * d, paint)
+        paint.alpha = 255
+        c.drawCircle(cx, cy, 9 * d, paint)
+    }
+}
+
+/** Vertical dashed track of the scroll strip: 2dp dashes every 10dp, faded at both ends. */
+private class Dashes(ctx: Context, private val p: Palette) : View(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val paint = Paint()
+
+    override fun onDraw(c: Canvas) {
+        paint.color = p.ink
+        var y = 0f
+        while (y < height) {
+            paint.alpha = (255 * fade(y / height, 0.2f)).toInt()
+            c.drawRect(0f, y, width.toFloat(), y + 2 * d, paint)
+            y += 10 * d
+        }
+    }
+}
