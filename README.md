@@ -4,19 +4,28 @@
 
 Turn your Android phone into a Bluetooth mouse, trackpad and keyboard — wave it (gyro air mouse), use the screen as a trackpad, or type. Works with macOS, Windows and Linux with **nothing installed on the computer**. Free, open source, no ads. Also known as gyro mouse, hover mouse, motion mouse, remote mouse, wireless trackpad, presentation remote or Bluetooth keyboard for PC.
 
-[![License: GPL-3.0-or-later](https://img.shields.io/github/license/sagarchive/airmouse)](LICENSE)
-[![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/sagarchive/airmouse/releases/latest)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+[![Release v1.0.1](https://img.shields.io/badge/release-v1.0.1-blue)](https://github.com/sagarchive/airmouse/releases/latest)
 [![Android 9+](https://img.shields.io/badge/Android-9%2B-6ED18C?logo=android)](https://developer.android.com/about/versions/pie)
 
 ## Demo
 
-![AirMouse demo: air mouse → trackpad → keyboard → computers → settings](docs/img/demo.gif)
-
-<p align="center">
-  <img src="docs/img/air.png" width="170" alt="Air mouse screen">
-  <img src="docs/img/keyboard.png" width="170" alt="Keyboard screen">
-  <img src="docs/img/trackpad.png" width="170" alt="Trackpad screen">
-</p>
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><img src="docs/img/demo.gif" width="180" alt="AirMouse demo: air mouse, trackpad, keyboard, computers, settings"></td>
+    <td align="center"><img src="docs/img/air.png" width="180" alt="Air mouse screen"></td>
+    <td align="center"><img src="docs/img/trackpad.png" width="180" alt="Trackpad screen"></td>
+    <td align="center"><img src="docs/img/keyboard.png" width="180" alt="Keyboard screen"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Demo</b></td>
+    <td align="center"><b>Air mouse</b></td>
+    <td align="center"><b>Trackpad</b></td>
+    <td align="center"><b>Keyboard</b></td>
+  </tr>
+</table>
+</div>
 
 ## Download
 
@@ -24,7 +33,7 @@ Turn your Android phone into a Bluetooth mouse, trackpad and keyboard — wave i
 
 Install the APK on your Android phone (Android 9+). AirMouse pairs over Bluetooth like a normal mouse — nothing installs on your computer and the app never uses the network.
 
-Sideloading manually? `adb install -r app/build/outputs/apk/release/app-release.apk` (see [build instructions](docs/DEVELOPMENT.md#build)).
+Sideloading manually? `adb install -r app/build/outputs/apk/release/AirMouse-*-release.apk` (see [build instructions](docs/DEVELOPMENT.md#build)).
 
 ## Features
 

@@ -6,6 +6,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val APP_VERSION = "1.0.1"
+base.archivesName = "AirMouse-$APP_VERSION" // APK: AirMouse-1.0.1-release.apk, not app-release.apk
+
 android {
     namespace = "dev.airmouse"
     compileSdk = 36
@@ -14,8 +17,8 @@ android {
         applicationId = "dev.airmouse"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = APP_VERSION
     }
 
     // Release key from android/keystore.properties (git-ignored). Without it, release falls back to the debug key.

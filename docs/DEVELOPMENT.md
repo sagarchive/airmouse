@@ -13,8 +13,8 @@ sdk.dir=/Users/you/Library/Android/sdk
 ```sh
 cd android
 ./gradlew test              # JVM unit tests (HID descriptor, motion, gestures, text sync)
-./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
-adb install -r app/build/outputs/apk/release/app-release.apk
+./gradlew assembleRelease   # app/build/outputs/apk/release/AirMouse-*-release.apk
+adb install -r app/build/outputs/apk/release/AirMouse-*-release.apk
 ```
 
 A release keystore goes in `android/keystore.properties` (git-ignored). Without it, `assembleRelease` falls back to the debug key, so the APK is still installable.

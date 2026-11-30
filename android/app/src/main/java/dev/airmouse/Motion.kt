@@ -84,10 +84,14 @@ class TrackpadPointer(var gain: Double = 1.2, var accel: Double = 0.015) {
     var boost = 1.0 // > 1 on a small pad (Keys screen) so crossing the pad still crosses the screen
     private val ax = Accumulator()
     private val ay = Accumulator()
-    fun step(dxPx: Float, dyPx: Float): Pair<Int, Int> {
-        val speed = sqrt((dxPx * dxPx + dyPx * dyPx).toDouble())
+    /** [dtMs] since the last sample: acceleration follows finger speed, not event rate, so it feels
+     *  the same at 60 Hz batched or 240 Hz unbuffered touch. Speed is px per tuning frame. */
+    fun step(dxPx: Float, dyPx: Float, dtMs: Double = FRAME_MS): Pair<Int, Int> {
+        val speed = sqrt((dxPx * dxPx + dyPx * dyPx).toDouble()) * FRAME_MS / dtMs.coerceAtLeast(3.0)
         val k = gain * boost * (1 + accel * speed)
         return ax.take(dxPx * k) to ay.take(dyPx * k)
     }
     fun reset() { ax.reset(); ay.reset() }
 }
+
+private const val FRAME_MS = 8.3 // one 120 Hz frame: the S24 Ultra rate the accel was tuned at

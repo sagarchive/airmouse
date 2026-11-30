@@ -104,7 +104,7 @@ class Gestures(private val out: PadOut, private val pointer: TrackpadPointer = T
         cx = x; cy = y; lastT = t
         travel += hypot(dx, dy); sx += dx; sy += dy
         when (maxN) {
-            1 -> point(dx, dy)
+            1 -> point(dx, dy, dt)
             2 -> if (n == 2) two(dx, dy, s, dt)
             else -> if (n >= 3) three()
         }
@@ -128,9 +128,9 @@ class Gestures(private val out: PadOut, private val pointer: TrackpadPointer = T
         pointer.reset(); wheel.reset(); pan.reset()
     }
 
-    private fun point(dx: Float, dy: Float) {
+    private fun point(dx: Float, dy: Float, dt: Long) {
         if (dragArmed && !dragging && travel > 10) { dragging = true; out.button(Hid.LEFT, true) }
-        val (mx, my) = pointer.step(dx, dy)
+        val (mx, my) = pointer.step(dx, dy, dt.toDouble())
         if (mx != 0 || my != 0) out.move(mx, my)
     }
 

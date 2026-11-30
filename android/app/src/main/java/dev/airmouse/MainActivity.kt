@@ -405,6 +405,10 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         val pts = points(e).map { (x, y) -> x * px to y * px }
         val size = ui.padSizeDp()
         if (size > 0) trackpad.boost = (FULL_PAD_DP / size).toDouble().coerceIn(1.0, 3.0)
+        // A batched MOVE carries the samples since the last event: feed each so acceleration sees true speed.
+        if (e.actionMasked == MotionEvent.ACTION_MOVE) for (h in 0 until e.historySize) {
+            gestures.update((0 until e.pointerCount).map { e.getHistoricalX(it, h) * px to e.getHistoricalY(it, h) * px }, e.getHistoricalEventTime(h))
+        }
         gestures.update(pts, e.eventTime)
         fingers = pts.size; showDebug()
         handler.removeCallbacks(ticker)
@@ -466,10 +470,27 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
 
     // ---- HID output ----
 
+    // Bluetooth HID carries roughly one report per ~7.5–11 ms link slot; sending faster queues or drops
+    // reports (lost motion). Pure moves closer than MOVE_GAP_NS are summed and sent as one, so nothing is lost.
+    private var pendX = 0
+    private var pendY = 0
+    private var lastSentNs = 0L
+    private var flushQueued = false
+    private val flush = Runnable { flushQueued = false; if (pendX != 0 || pendY != 0) send(buttons, 0, 0) }
+
     private fun send(buttons: Int, dx: Int, dy: Int, wheel: Int = 0, pan: Int = 0) {
-        val target = host ?: return
-        hid?.sendReport(target, Hid.REPORT_ID, Hid.report(buttons, dx, dy, wheel, pan))
+        val target = host ?: run { pendX = 0; pendY = 0; return }
+        pendX += dx; pendY += dy
+        val now = System.nanoTime()
+        val moveOnly = wheel == 0 && pan == 0 && buttons == sentButtons
+        if (moveOnly && now - lastSentNs < MOVE_GAP_NS) {
+            if (!flushQueued) { flushQueued = true; handler.postDelayed(flush, (MOVE_GAP_NS - (now - lastSentNs)) / 1_000_000 + 1) }
+            return
+        }
+        hid?.sendReport(target, Hid.REPORT_ID, Hid.report(buttons, pendX, pendY, wheel, pan))
+        pendX = 0; pendY = 0; lastSentNs = now; sentButtons = buttons
     }
+    private var sentButtons = 0
 
     // Gestures emit wheel values that read as natural on macOS, which flips wheel input when its
     // (default-on) natural scrolling is set. Windows/Linux don't flip, so natural needs the inverse there.
@@ -562,6 +583,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         const val REF_DENSITY = 3.5f   // display scale the gesture numbers were tuned on (S24 Ultra, 560 dpi)
         const val FULL_PAD_DP = 464f   // √(width × height) of the full portrait trackpad on that phone
         const val EXTRA_MODE = "mode"
+        const val MOVE_GAP_NS = 8_000_000L // ≤125 move reports/s: about what a Bluetooth HID link carries
         const val PAD_DEFAULT = 2.4    // trackpad gain shown as 100% (2x the first tuning; users asked for faster)
         val IN_USE = setOf(Screen.PAD, Screen.AIR, Screen.KEYS)
         const val REQ_PERMS = 1

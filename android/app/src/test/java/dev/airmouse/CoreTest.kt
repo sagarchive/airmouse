@@ -96,4 +96,10 @@ class CoreTest {
         val (dx, dy) = p.step(5f, 0f, 5f, 0.01, 100_000_000) // 100 ms < 150 ms freeze
         assertEquals(0 to 0, dx to dy)
     }
+
+    @Test fun trackpadAccelFollowsSpeedNotEventRate() {
+        // The same 40 ms swipe as 120 Hz batched events or 240 Hz unbuffered ones moves the cursor the same.
+        fun swipe(stepMs: Double): Int { val p = TrackpadPointer(); var x = 0; val n = (40 / stepMs).toInt(); repeat(n) { x += p.step((400 / n).toFloat(), 0f, stepMs).first }; return x }
+        assertTrue(abs(swipe(8.0) - swipe(4.0)) <= 2)
+    }
 }

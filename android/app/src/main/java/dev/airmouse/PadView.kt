@@ -37,6 +37,9 @@ class PadView(ctx: Context, private val actions: UiActions) : View(ctx) {
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        // Deliver moves at the touch panel's rate (often 120–240 Hz), not once per display frame:
+        // up to a frame less lag. The HID side coalesces so Bluetooth isn't flooded.
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && android.os.Build.VERSION.SDK_INT >= 30) requestUnbufferedDispatch(e)
         actions.padTouch(e)
         fingers = 0
         if (e.actionMasked != MotionEvent.ACTION_UP && e.actionMasked != MotionEvent.ACTION_CANCEL) {
