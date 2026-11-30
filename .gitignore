@@ -22,3 +22,9 @@ docs/screens/
 # Release signing: never commit
 android/release.jks
 android/keystore.properties
+
+# Automation browser profile: holds Google sign-in cookies, never commit
+.browser-profile/
+
+# Play Console assets: kept locally, not published
+docs/play/
