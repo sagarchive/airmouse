@@ -78,3 +78,8 @@ adb shell am instrument -w -e gesture swipe3_up dev.airmouse.inject.test/android
 - Typing uses the US layout. Characters outside it (é, emoji) are not sent.
 - Android can't end discoverable mode early, so **Stop pairing** only leaves the screen; the phone stays visible until the timer runs out.
 - Phone battery is reported as a standard HID battery report. Linux shows it; whether macOS and Windows display it for a Classic Bluetooth device is untested. Adding it changed the device description, so computers paired before this version must forget the phone and pair again once.
+
+## Linux kernel check
+
+`tools/linux_uhid_test.py` creates the phone's exact HID device through Linux's `uhid` on the Bluetooth bus, sends mouse, scroll, keyboard, media, brightness and battery reports, and reads what the kernel produces (evdev + `/sys/class/power_supply`). Last run, Linux 6.8 (Ubuntu 24.04, `hid_generic`): every expected event and the battery level came through.
+

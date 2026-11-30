@@ -10,12 +10,12 @@ Turn your Android phone into a Bluetooth mouse, trackpad and keyboard — wave i
 
 ## Demo
 
-![AirMouse demo: launch → air mouse → trackpad → keyboard → settings](docs/screens/demo.gif)
+![AirMouse demo: air mouse → trackpad → keyboard → computers → settings](docs/img/demo.gif)
 
 <p align="center">
-  <img src="docs/screens/air.png" width="170" alt="Air mouse screen">
-  <img src="docs/screens/keys.png" width="170" alt="Keyboard screen">
-  <img src="docs/screens/small/pad.png" width="170" alt="Trackpad screen">
+  <img src="docs/img/air.png" width="170" alt="Air mouse screen">
+  <img src="docs/img/keyboard.png" width="170" alt="Keyboard screen">
+  <img src="docs/img/trackpad.png" width="170" alt="Trackpad screen">
 </p>
 
 ## Download
@@ -50,7 +50,7 @@ Then switch between **Trackpad**, **Air mouse** and **Keyboard** tabs.
 |---|---|---|
 | macOS | ✅ | Pairs from System Settings; reconnects automatically |
 | Windows | ✅ | Pair via Settings → Bluetooth & devices → Add device |
-| Linux | ⚠️ untested | Pair, then trust the phone: `bluetoothctl trust <address>` |
+| Linux | ✅ kernel-verified (Linux 6.8: mouse, scroll, keys, media, brightness, battery) · ⚠️ not yet tested on a real Bluetooth desktop | Pair, then trust the phone: `bluetoothctl trust <address>` |
 
 Needs Android 9+. Some manufacturers disable Bluetooth HID Device mode — Samsung One UI includes it.
 

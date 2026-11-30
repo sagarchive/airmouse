@@ -328,6 +328,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
 
     // Targeting Android 16 turns on predictive back, which never calls onBackPressed(); the
     // OnBackInvokedCallback registered in onCreate handles API 33+, onBackPressed covers older phones.
+    @SuppressLint("GestureBackNavigation") // API 33+ never reaches this: the OnBackInvokedCallback in onCreate handles back
     override fun onBackPressed() = back()
 
     private fun back() {

@@ -319,6 +319,8 @@ class Builder(
             gravity = Gravity.CENTER
             background = k.states(p.sf, p.sf2)
             contentDescription = desc
+            // TalkBack and switch access "click" without touch events: send a full press + release.
+            setOnClickListener { a.button(bit, true); a.button(bit, false) }
             setOnTouchListener { v, e ->
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> { v.isPressed = true; a.button(bit, true) }
