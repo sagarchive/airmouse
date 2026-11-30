@@ -130,6 +130,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode != REQ_PERMS) return // the notification request needs no follow-up
         if (hasPerms()) start() else go(Screen.PERM)
     }
 
@@ -179,7 +180,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
             this@MainActivity.registered = registered
             Log.i(TAG, "app registered=$registered plugged=${pluggedDevice?.address}")
-            if (!registered) { host = null; buttons = 0; refresh(); updateSensors() }
+            if (!registered) { host = null; buttons = 0; KeepAlive.stop(this@MainActivity); refresh(); updateSensors() }
             if (registered) {
                 (pluggedDevice ?: savedHost())?.let { hid?.connect(it) }
                 handler.removeCallbacks(reconnect); handler.postDelayed(reconnect, 3000)
@@ -198,6 +199,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
                 BluetoothProfile.STATE_CONNECTED -> {
                     if (host == null && s.retrying) ui.buzz(lost = false) // back after a drop
                     host = device; connecting = null
+                    keepAlive(device)
                     sendBattery()
                     prefs.edit().putString("host", device.address).apply()
                     pendingOs?.let { prefs.edit().putString("os:${device.address}", it).apply(); pendingOs = null }
@@ -212,6 +214,17 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
             }
             refresh()
             updateSensors() // the gyro runs only while a computer is connected
+        }
+    }
+
+    /** Keeps the link up while AirMouse is in the background or the screen is off (see [KeepAlive]). */
+    @SuppressLint("MissingPermission") // BLUETOOTH_CONNECT is granted before any computer can connect
+    private fun keepAlive(device: BluetoothDevice) {
+        KeepAlive.start(this, runCatching { device.name }.getOrNull())
+        // Android 13+: without this the service still runs, but its notification (with Disconnect) is hidden.
+        if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("askedNotif", false)) {
+            prefs.edit().putBoolean("askedNotif", true).apply()
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
         }
     }
 
@@ -567,6 +580,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     }
 
     override fun onDestroy() {
+        KeepAlive.stop(this)
         unregisterReceiver(btState)
         unregisterReceiver(batteryState)
         sensors.unregisterListener(this)
@@ -587,6 +601,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         const val PAD_DEFAULT = 2.4    // trackpad gain shown as 100% (2x the first tuning; users asked for faster)
         val IN_USE = setOf(Screen.PAD, Screen.AIR, Screen.KEYS)
         const val REQ_PERMS = 1
+        const val REQ_NOTIF = 2
         const val REQ_DISCOVER = 3
         const val DISCOVERABLE_S = 120
         const val AIR_MAX = 9000.0 // counts per radian

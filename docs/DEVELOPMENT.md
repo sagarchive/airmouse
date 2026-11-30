@@ -74,7 +74,7 @@ adb shell am instrument -w -e gesture swipe3_up dev.airmouse.inject.test/android
 
 - Requires Android 9+. Some phone makers ship Bluetooth stacks with HID Device mode turned off; on those phones the app says so and stops. Samsung One UI includes it.
 - If the computer already paired with the phone as a phone (for audio or tethering), it may keep that profile. Remove the pairing on both sides and pair again from the app.
-- Android unregisters a Bluetooth HID app whenever it leaves the foreground, so the link drops while AirMouse is in the background; it re-registers and reconnects (well under a second on macOS) when you return. Keeping it alive with the screen off would need a foreground service.
+- Android's HID service unregisters any app less important than "visible" (`HidDeviceService`: `importance > IMPORTANCE_VISIBLE`). While a computer is connected, `KeepAlive` runs a `connectedDevice` foreground service, which ranks above that cutoff, so the link survives app switches and screen-off. It stops when the activity is destroyed, the registration ends, or the user taps Disconnect in its notification.
 - Typing uses the US layout. Characters outside it (é, emoji) are not sent.
 - Android can't end discoverable mode early, so **Stop pairing** only leaves the screen; the phone stays visible until the timer runs out.
 - Phone battery is reported as a standard HID battery report. Linux shows it; whether macOS and Windows display it for a Classic Bluetooth device is untested. Adding it changed the device description, so computers paired before this version must forget the phone and pair again once.
