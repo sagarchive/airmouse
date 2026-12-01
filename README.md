@@ -29,7 +29,11 @@ Turn your Android phone into a Bluetooth mouse, trackpad and keyboard — wave i
 
 ## Download
 
-[![Download APK](https://img.shields.io/badge/download-APK-blue)](https://github.com/sagarchive/airmouse/releases/latest)
+[![Download APK](https://img.shields.io/badge/download-APK-blue)](https://github.com/sagarchive/airmouse/releases/latest/download/AirMouse.apk)
+
+**Direct download (always the latest version):** https://github.com/sagarchive/airmouse/releases/latest/download/AirMouse.apk
+
+**Google Play (closed test):** join [testers-community](https://groups.google.com/g/testers-community), then [become a tester](https://play.google.com/apps/testing/dev.airmouse) and [install from Play](https://play.google.com/store/apps/details?id=dev.airmouse). Play and GitHub builds are signed differently, so uninstall one before installing the other.
 
 Install the APK on your Android phone (Android 9+). AirMouse pairs over Bluetooth like a normal mouse — nothing installs on your computer and the app never uses the network.
 
@@ -52,7 +56,7 @@ Sideloading manually? `adb install -r app/build/outputs/apk/release/AirMouse-*-r
 
 ## Quick start
 
-1. **Install** the APK from [Releases](https://github.com/sagarchive/airmouse/releases/latest) on your phone.
+1. **Install** the [latest APK](https://github.com/sagarchive/airmouse/releases/latest/download/AirMouse.apk) on your phone.
 2. **Pair** — open AirMouse → Allow Bluetooth → **Pair a new computer** → pick your computer's OS.
 3. **Connect** — on your computer, open Bluetooth settings and connect to your phone. From then on it reconnects by itself.
 
