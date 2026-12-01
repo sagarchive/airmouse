@@ -5,7 +5,7 @@
 Turn your Android phone into a Bluetooth mouse, trackpad and keyboard — wave it (gyro air mouse), use the screen as a trackpad, or type. Works with macOS, Windows and Linux with **nothing installed on the computer**. Free, open source, no ads. Also known as gyro mouse, hover mouse, motion mouse, remote mouse, wireless trackpad, presentation remote or Bluetooth keyboard for PC.
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
-[![Release v1.0.2](https://img.shields.io/badge/release-v1.0.2-blue)](https://github.com/sagarchive/airmouse/releases/latest)
+[![Release v1.0.3](https://img.shields.io/badge/release-v1.0.3-blue)](https://github.com/sagarchive/airmouse/releases/latest)
 [![Android 9+](https://img.shields.io/badge/Android-9%2B-6ED18C?logo=android)](https://developer.android.com/about/versions/pie)
 
 ## Demo
@@ -38,9 +38,9 @@ Sideloading manually? `adb install -r app/build/outputs/apk/release/AirMouse-*-r
 ## Features
 
 - **Air mouse** — wave the phone; the gyroscope moves the cursor (1€ jitter filter, sub-pixel accumulators for smooth slow moves)
-- **Trackpad** — one finger move/click/drag, two fingers scroll & right-click, three fingers for spaces & Mission Control, pinch to zoom
+- **Trackpad** — one finger move/click/drag, two fingers scroll & right-click, three fingers for spaces & Mission Control, pinch to zoom; a scroll strip on the right edge with flick momentum
 - **Keyboard** — type with Shift / Ctrl / Alt / Cmd modifiers; media row on every tab
-- **Media row** — previous, play/pause, next, mute, volume −/+, brightness −/+ (brightness works on built-in laptop screens)
+- **Media row** — previous, play/pause, next, mute, volume −/+, brightness −/+ (brightness works on built-in laptop screens); the phone's own volume buttons change the computer's volume while the app is open
 - **Quick Settings tile** — one tap opens Air mode from the notification shade
 - **No computer software** — standard Bluetooth HID mouse + keyboard; no Accessibility permission, no kernel driver, no computer-side app
 - **Private** — no network, no accounts, no analytics; settings stay on your phone

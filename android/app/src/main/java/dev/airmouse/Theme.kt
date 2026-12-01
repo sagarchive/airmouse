@@ -278,3 +278,21 @@ class SlideBar(ctx: Context, private val p: Palette) : View(ctx) {
         postInvalidateOnAnimation()
     }
 }
+
+/**
+ * Keeps edge swipes on this view away from Android's Back gesture, except the middle third of the
+ * left and right edges, so Back still works from mid-screen while swipes starting elsewhere on an
+ * edge stay on the pad. Call after layout (onSizeChanged or a layout listener).
+ */
+fun View.excludeEdgesButMiddle(w: Int = width, h: Int = height) {
+    if (Build.VERSION.SDK_INT < 29) return
+    val edge = context.dp(BACK_EDGE_DP)
+    val top = h / 3; val bottom = h - h / 3
+    systemGestureExclusionRects = listOf(
+        android.graphics.Rect(0, 0, w, top),
+        android.graphics.Rect(0, bottom, w, h),
+        android.graphics.Rect(edge, top, w - edge, bottom), // middle band, minus the two edge strips
+    )
+}
+
+private const val BACK_EDGE_DP = 32 // a bit wider than the system's Back-gesture inset on most phones

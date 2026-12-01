@@ -30,10 +30,10 @@ class PadView(ctx: Context, private val actions: UiActions) : View(ctx) {
         contentDescription = "Trackpad. One finger moves, tap clicks, two fingers scroll."
     }
 
-    // Swipes that start at a screen edge belong to the pad, not to Android's Back gesture.
+    // Edge swipes belong to the pad, except mid-edge, where Back still works (excludeEdgesButMiddle).
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (android.os.Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, w, h))
+        excludeEdgesButMiddle(w, h)
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -67,7 +67,7 @@ class PadView(ctx: Context, private val actions: UiActions) : View(ctx) {
         paint.color = palette.rule
         c.drawRect(d, d, w - d, h - d, paint)
 
-        paint.color = palette.ink
+        paint.color = palette.acc // live touch points carry the accent
         val half = 24 * d
         for (i in 0 until fingers) c.drawRect(xs[i] - half + d, ys[i] - half + d, xs[i] + half - d, ys[i] + half - d, paint)
 

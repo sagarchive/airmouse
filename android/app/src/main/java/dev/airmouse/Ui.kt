@@ -98,6 +98,33 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
         v.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
     }
 
+    /** "Close AirMouse?" in the app's own style: centred text, full-width stacked buttons. */
+    fun confirmClose(connected: Boolean, onMinimise: () -> Unit, onClose: () -> Unit): android.app.Dialog {
+        val kit = Kit(activity, if (last.dark) DARK else LIGHT)
+        val dialog = android.app.Dialog(activity)
+        val card = kit.box(gravity = android.view.Gravity.CENTER_HORIZONTAL).apply {
+            background = kit.shape(kit.p.bg, kit.p.rule)
+            setPadding(kit.dp(24), kit.dp(28), kit.dp(24), kit.dp(12))
+        }
+        card.add(kit.label("Close AirMouse?", 22f, 800).apply { gravity = android.view.Gravity.CENTER }, w = MATCH)
+        val msg = if (connected) "Minimise keeps your computer connected.\nClose disconnects it." else "Minimise keeps AirMouse ready in the background."
+        card.add(kit.label(msg, 14f, 400, kit.p.mut, lh = 1.4f).apply { gravity = android.view.Gravity.CENTER }, w = MATCH, mt = 10)
+        card.add(kit.primaryButton("Minimise") { dialog.dismiss(); onMinimise() }, w = MATCH, mt = 24)
+        card.add(kit.secondaryButton("Close AirMouse") { dialog.dismiss(); onClose() }, w = MATCH, mt = 12)
+        card.add(kit.textButton("Cancel", 16f, 16) { dialog.dismiss() }, w = MATCH, h = 48, mt = 4)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(FrameLayout(activity).apply {
+            setPadding(kit.dp(20), 0, kit.dp(20), 0)
+            addView(card, FrameLayout.LayoutParams(MATCH, FrameLayout.LayoutParams.WRAP_CONTENT))
+        })
+        dialog.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        dialog.show()
+        return dialog
+    }
+
     private fun rebuild(s: UiState) {
         val leavingKeys = builtScreen == Screen.KEYS
         val kit = Kit(activity, if (s.dark) DARK else LIGHT)

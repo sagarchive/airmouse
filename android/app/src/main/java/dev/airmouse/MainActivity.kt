@@ -29,6 +29,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
 import kotlin.math.pow
@@ -169,11 +170,17 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
 
     // Android's HID service unregisters the app whenever it leaves the foreground, so this runs
     // again on every return (onResume), not only once at startup.
-    private fun register() {
+    private fun register(attempt: Int = 0) {
         val device = hid ?: return
         if (registered) return
         val sdp = BluetoothHidDeviceAppSdpSettings("AirMouse", "Phone air mouse", "AirMouse", BluetoothHidDevice.SUBCLASS1_COMBO, Hid.DESCRIPTOR)
-        if (!device.registerApp(sdp, null, null, mainExecutor, hidCallback)) go(Screen.UNSUPPORTED)
+        if (device.registerApp(sdp, null, null, mainExecutor, hidCallback)) return
+        // Refused: usually our own earlier registration is still held ("another app is registered").
+        // Release it and retry; only repeated refusals mean the phone really lacks the HID profile.
+        if (attempt >= REGISTER_RETRIES) return go(Screen.UNSUPPORTED)
+        Log.w(TAG, "registerApp refused, retry ${attempt + 1}")
+        device.unregisterApp()
+        handler.postDelayed({ register(attempt + 1) }, 600L)
     }
 
     private val hidCallback = object : BluetoothHidDevice.Callback() {
@@ -344,16 +351,34 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     @SuppressLint("GestureBackNavigation") // API 33+ never reaches this: the OnBackInvokedCallback in onCreate handles back
     override fun onBackPressed() = back()
 
+    // Back: any inner screen returns to Trackpad / Air mouse; from there it asks before closing.
     private fun back() {
         when (s.screen) {
-            Screen.HELP -> go(Screen.SETTINGS)
-            Screen.SETTINGS, Screen.KEYS -> go(inUse)
+            Screen.KEYS, Screen.SETTINGS, Screen.HELP -> go(inUse)
             Screen.PAIR -> nav("stopPair")
             Screen.COMPUTERS -> if (savedHost() != null) go(inUse) else finish()
-            Screen.PAD, Screen.AIR -> moveTaskToBack(true) // keep the HID registration; resume is instant
-            else -> finish()
+            Screen.PAD, Screen.AIR -> confirmClose()
+            else -> finish() // setup screens: nothing to go back to
         }
     }
+
+    private var closeDialog: android.app.Dialog? = null
+
+    private fun confirmClose() {
+        if (closeDialog?.isShowing == true) return
+        closeDialog = ui.confirmClose(host != null, onMinimise = { moveTaskToBack(true) }, onClose = { finish() })
+    }
+
+    // Phone volume buttons change the computer's volume while AirMouse is open and connected.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val usage = VOLUME_KEYS[keyCode]
+        if (usage == null || host == null) return super.onKeyDown(keyCode, event)
+        media(usage)
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        if (keyCode in VOLUME_KEYS && host != null) true else super.onKeyUp(keyCode, event)
 
     override fun pick(address: String) {
         val device = adapter?.bondedDevices?.firstOrNull { it.address == address } ?: return
@@ -580,6 +605,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     }
 
     override fun onDestroy() {
+        closeDialog?.dismiss()
         KeepAlive.stop(this)
         unregisterReceiver(btState)
         unregisterReceiver(batteryState)
@@ -600,6 +626,8 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         const val MOVE_GAP_NS = 8_000_000L // ≤125 move reports/s: about what a Bluetooth HID link carries
         const val PAD_DEFAULT = 2.4    // trackpad gain shown as 100% (2x the first tuning; users asked for faster)
         val IN_USE = setOf(Screen.PAD, Screen.AIR, Screen.KEYS)
+        val VOLUME_KEYS = mapOf(KeyEvent.KEYCODE_VOLUME_UP to Hid.VOL_UP, KeyEvent.KEYCODE_VOLUME_DOWN to Hid.VOL_DOWN)
+        const val REGISTER_RETRIES = 3
         const val REQ_PERMS = 1
         const val REQ_NOTIF = 2
         const val REQ_DISCOVER = 3

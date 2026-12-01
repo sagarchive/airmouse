@@ -32,6 +32,7 @@ class KeepAlive : Service() {
             Intent(this, KeepAlive::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_tile)
+            .setColor(LIGHT.acc)
             .setContentTitle("AirMouse is connected")
             .setContentText(intent?.getStringExtra(EXTRA_NAME)?.let { "Ready for $it · tap to open" } ?: "Tap to open")
             .setContentIntent(open)

@@ -2,6 +2,7 @@ package dev.airmouse
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
@@ -27,6 +28,9 @@ private val MEDIA = listOf(
     Triple(R.drawable.ic_bright_down, Hid.BRIGHT_DOWN, "Brightness down"),
     Triple(R.drawable.ic_bright_up, Hid.BRIGHT_UP, "Brightness up"),
 )
+
+private const val COAST_START = 0.4f // dp/ms: a release faster than this keeps scrolling
+private const val COAST_STOP = 0.03f  // dp/ms: momentum ends below this
 
 private val LEGEND = listOf("Tap" to "click", "Hold" to "drag", "Two-finger tap" to "right click", "Right strip" to "scroll")
 
@@ -255,9 +259,16 @@ class Builder(
         when (screen) {
             Screen.AIR -> { mediaRow(); airPanel() } // media keys on top; the panel itself clicks
             Screen.KEYS -> { mediaRow(); addView(pad.adopt(), LinearLayout.LayoutParams(MATCH, 0, 1f)); keyboardPanel() }
-            // Full-size pad: edge to edge. The system bars are hidden on this screen and the pad
-            // excludes itself from the Back gesture, so edge swipes reach the pad (Ui.applySystemBars, PadView).
-            else -> { mediaRow(); addView(pad.adopt(), LinearLayout.LayoutParams(MATCH, 0, 1f)); clickBar(gap = 0) }
+            // Full-size pad with a scroll strip on the right, edge to edge. The system bars are hidden here and
+            // the pad area excludes itself from Back except mid-edge (Ui.applySystemBars, excludeEdgesButMiddle).
+            else -> {
+                mediaRow()
+                val area = add(k.box(false), h = 0, weight = 1f)
+                area.add(pad.adopt(), w = 0, h = MATCH, weight = 1f)
+                area.add(wheelStrip(), w = 48, h = MATCH)
+                area.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.excludeEdgesButMiddle(r - l, b - t) }
+                clickBar(gap = 0)
+            }
         }
         bind { s ->
             pad.retry = s.retrying
@@ -277,7 +288,7 @@ class Builder(
         bar.add(k.iconButton(R.drawable.ic_settings, "Settings") { a.nav("settings") }, w = 48, h = 48)
         bind { s ->
             name.put(s.computerName)
-            dot.setBackgroundColor(if (s.retrying) p.acc else p.ink)
+            dot.setBackgroundColor(p.acc) // red = live, the one accent on the screen; it blinks while reconnecting
             if (s.retrying) { if (!blink.isStarted) blink.start() } else { blink.cancel(); dot.alpha = 1f }
             sub.put(if (s.retrying) "Reconnecting · every 3 s" else "Connected · ${s.os}")
             sub.setTextColor(if (s.retrying) p.accInk else p.mut)
@@ -347,11 +358,9 @@ class Builder(
         panel.add(wheelStrip(), w = 48, h = MATCH)
         left.contentDescription = "Air mouse panel. Tap to click, hold to drag, two-finger tap to right click."
         left.setOnTouchListener { _, e -> a.airTouch(e); true }
-        // Full screen like the pad: edge to edge, and edge swipes belong to the panel, not Back.
+        // Full screen like the pad: edge to edge; edge swipes belong to the panel except mid-edge (Back).
         addView(panel, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        panel.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ ->
-            if (android.os.Build.VERSION.SDK_INT >= 29) v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, r - l, b - t))
-        }
+        panel.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.excludeEdgesButMiddle(r - l, b - t) }
         bind { pct.put("AIR · ${it.airPct}%") }
     }
 
@@ -383,11 +392,38 @@ class Builder(
         col.add(k.icon(R.drawable.ic_chevron_up), w = 16, h = 16)
         col.add(Dashes(k.ctx, p), w = 16, h = 0, weight = 1f, mt = 12, mb = 12)
         col.add(k.icon(R.drawable.ic_chevron_down), w = 16, h = 16)
+        val density = k.ctx.resources.displayMetrics.density
         var lastY = 0f
+        var lastT = 0L
+        var vel = 0f // finger speed, px/ms, smoothed
+        // Momentum after a flick: same 325 ms decay as two-finger scrolling (Gestures.tick).
+        val coast = object : Runnable {
+            var t = 0L
+            override fun run() {
+                if (!strip.isAttachedToWindow) return
+                val now = SystemClock.uptimeMillis()
+                val dt = (now - t).coerceAtLeast(1); t = now
+                vel *= kotlin.math.exp(-dt / 325f)
+                a.wheel(vel * dt)
+                if (kotlin.math.abs(vel) / density > COAST_STOP) strip.postOnAnimation(this)
+            }
+        }
         strip.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> lastY = e.y
-                MotionEvent.ACTION_MOVE -> { a.wheel(e.y - lastY); lastY = e.y }
+                MotionEvent.ACTION_DOWN -> { strip.removeCallbacks(coast); lastY = e.y; lastT = e.eventTime; vel = 0f }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = e.y - lastY
+                    val dt = (e.eventTime - lastT).coerceAtLeast(1)
+                    vel = 0.6f * vel + 0.4f * dy / dt
+                    // Faster drags scroll further: 1× when slow, up to 3× on a quick swipe.
+                    val boost = 1f + 0.5f * (kotlin.math.abs(vel) / density).coerceAtMost(4f)
+                    a.wheel(dy * boost)
+                    lastY = e.y; lastT = e.eventTime
+                }
+                MotionEvent.ACTION_UP -> if (kotlin.math.abs(vel) / density > COAST_START) {
+                    vel *= 1f + 0.5f * (kotlin.math.abs(vel) / density).coerceAtMost(4f)
+                    coast.t = SystemClock.uptimeMillis(); strip.postOnAnimation(coast)
+                }
             }
             true
         }
@@ -420,8 +456,8 @@ class Builder(
                 val on = name in s.heldMods
                 val cell = cells[i]
                 val (icon, label) = modFace(name, s.os)
-                val fg = if (on) p.bg else p.ink
-                cell.box.setBackgroundColor(if (on) p.ink else 0)
+                val fg = if (on) p.onAcc else p.ink
+                cell.box.setBackgroundColor(if (on) p.acc else 0) // held = active: the accent marks it
                 cell.word.put(label)
                 cell.word.setTextColor(fg)
                 cell.icon.visibility = if (icon == 0) View.GONE else View.VISIBLE
