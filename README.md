@@ -5,7 +5,7 @@
 Turn your Android phone into a Bluetooth mouse, trackpad and keyboard — wave it (gyro air mouse), use the screen as a trackpad, or type. Works with macOS, Windows and Linux with **nothing installed on the computer**. Free, open source, no ads. Also known as gyro mouse, hover mouse, motion mouse, remote mouse, wireless trackpad, presentation remote or Bluetooth keyboard for PC.
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
-[![Release v1.0.4](https://img.shields.io/badge/release-v1.0.4-blue)](https://github.com/sagarchive/airmouse/releases/latest)
+[![Release v1.0.5](https://img.shields.io/badge/release-v1.0.5-blue)](https://github.com/sagarchive/airmouse/releases/latest)
 [![Android 9+](https://img.shields.io/badge/Android-9%2B-6ED18C?logo=android)](https://developer.android.com/about/versions/pie)
 
 ## Demo
@@ -39,7 +39,7 @@ Sideloading manually? `adb install -r app/build/outputs/apk/release/AirMouse-*-r
 
 - **Air mouse** — wave the phone; the gyroscope moves the cursor (1€ jitter filter, sub-pixel accumulators for smooth slow moves)
 - **Trackpad** — one finger move/click/drag, two fingers scroll & right-click, three fingers for spaces & Mission Control, pinch to zoom
-- **Scroll strip** — right, left, shown on tap from the top row, or off; flicks keep coasting
+- **Scroll strip** — right, left, shown on tap from a wheel button between Left and Right, or off; flicks keep coasting
 - **Keyboard** — type with Shift / Ctrl / Alt / Cmd modifiers; arrows and Backspace repeat when held; Undo, Cut, Copy, Paste, Select all, Find row; **type the phone's clipboard** on the computer
 - **Remote** — *Slides*: big Next, Previous, hold-to-point with the gyro, black screen, talk timer with countdown alerts, phone volume buttons as the clicker. *Media*: play/pause, hold-to-seek, tracks, volume
 - **Top row** — choose which media, volume and brightness keys show; the phone's own volume buttons change the computer's volume

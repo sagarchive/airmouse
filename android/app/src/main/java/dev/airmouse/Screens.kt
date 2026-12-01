@@ -100,15 +100,14 @@ private val TABS = listOf(
 
 private val MODS = listOf("shift", "ctrl", "alt", "meta")
 
-// Keyboard grid, row 1 after the four modifiers; row 2 on its own. 6 equal cells per row.
-private val ROW1_KEYS = listOf("esc" to "Escape", "tab" to "Tab")
+// Keyboard grid, 6 equal columns laid out like a keyboard's edges: Esc above Tab on the left,
+// Backspace above Enter on the right, modifiers and arrows between.
 private val SHORTCUTS = listOf(
     Triple("undo", "Undo", "Undo"), Triple("cut", "Cut", "Cut"), Triple("copy", "Copy", "Copy"),
     Triple("paste", "Paste", "Paste"), Triple("all", "All", "Select all"), Triple("find", "Find", "Find"),
 )
 private val ROW2_KEYS = listOf(
-    "←" to "Left arrow", "↑" to "Up arrow", "↓" to "Down arrow", "→" to "Right arrow",
-    "⌫" to "Backspace", "⏎" to "Enter",
+    "tab" to "Tab", "←" to "Left arrow", "↑" to "Up arrow", "↓" to "Down arrow", "→" to "Right arrow", "⏎" to "Enter",
 )
 
 /** Arrow, backspace and enter keys are drawn: text glyphs come from different fonts and never match in size. */
@@ -159,7 +158,6 @@ class Builder(
     var strip = "right" // scroll strip placement, set before build (Ui rebuilds when it changes)
     var media: Set<String> = MEDIA_GROUPS_ALL // top-row groups shown, set before build
     var remoteTab = true // show the Remote tab, set before build
-    private var mediaCells = 0 // cells in the top row as built, so the scroll strip can match one cell
     private val p = k.p
 
     private fun bind(f: (UiState) -> Unit) { binders += f }
@@ -295,12 +293,24 @@ class Builder(
     // ---- in use: PAD, AIR, KEYS ----
 
     private fun inUse(screen: Screen): View = k.box().apply {
-        // Keys drops the header: its own "Typing to <computer>" row names the computer, and on small
-        // phones those 56dp decide whether the modifier and arrow rows fit above the keyboard.
-        if (screen != Screen.KEYS) header()
+        // Same header on every tab. On Keys the mini pad gives way to it first (weight 1); on a short
+        // screen with the phone keyboard up, the header steps aside too, so every key row stays visible.
+        header()
+        if (screen == Screen.KEYS) {
+            val head = getChildAt(0)
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                val room = pad.height
+                val want = when {
+                    head.visibility == View.VISIBLE && room < dp(48) -> View.GONE
+                    head.visibility == View.GONE && room > dp(48 + 56 + 16) -> View.VISIBLE // margin: no flicker
+                    else -> return@addOnLayoutChangeListener
+                }
+                post { head.visibility = want }
+            }
+        }
         tabs(screen)
         when (screen) {
-            Screen.AIR -> { mediaRow(screen); airPanel() } // media keys on top; the panel itself clicks
+            Screen.AIR -> { mediaRow(screen); airPanel(); clickBar() } // same frame as the trackpad
             Screen.KEYS -> { mediaRow(screen); addView(pad.adopt(), LinearLayout.LayoutParams(MATCH, 0, 1f)); keyboardPanel() }
             Screen.REMOTE -> remotePanel() // it is the remote, so no top row
             // Full-size pad with a scroll strip on the right, edge to edge. The system bars are hidden here and
@@ -310,7 +320,7 @@ class Builder(
                 val area = add(k.box(false), h = 0, weight = 1f)
                 area.withStrip { add(pad.adopt(), w = 0, h = MATCH, weight = 1f) }
                 area.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.excludeEdgesButMiddle(r - l, b - t) }
-                clickBar(gap = 0)
+                clickBar()
             }
         }
         bind { s ->
@@ -357,14 +367,27 @@ class Builder(
         addRule(p.rule)
     }
 
-    private fun LinearLayout.clickBar(gap: Int = 12) {
+    /** LEFT | RIGHT, with the scroll-strip toggle between them in "On tap" mode, where a mouse has its wheel. */
+    private fun LinearLayout.clickBar() {
         // Landscape is short: a 64dp click bar leaves the pad most of the height.
         val landscape = k.ctx.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val bar = add(k.box(), h = if (landscape) 64 else 104, mt = gap)
+        val bar = add(k.box(), h = if (landscape) 64 else 104)
         bar.addRule(p.rule)
         val row = bar.add(k.box(false), h = 0, weight = 1f)
         row.clickCell("LEFT", Hid.LEFT, "Left click. Hold and move on the pad to drag.")
         row.addRule(p.rule)
+        if (strip == "tap") {
+            // One slot wide, the strip's own width; LEFT and RIGHT stay mirror images either side.
+            val wheel = row.add(k.iconButton(R.drawable.ic_scroll, "Show or hide scroll strip") { a.toggleStrip() }, w = 48, h = MATCH)
+            wheel.background = k.states(p.sf, p.sf2)
+            val icon = (wheel as ViewGroup).getChildAt(0) as android.widget.ImageView
+            bind { icon.setColorFilter(if (it.stripOpen) p.acc else p.ink); wheel.state(it.stripOpen, "Shown", "Hidden") } // accent = on
+            row.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
+                val w = slot(r - l)
+                if (wheel.layoutParams.width != w) post { wheel.layoutParams = wheel.layoutParams.apply { width = w }; wheel.requestLayout() }
+            }
+            row.addRule(p.rule)
+        }
         row.clickCell("RIGHT", Hid.RIGHT, "Right click")
     }
 
@@ -407,25 +430,22 @@ class Builder(
         bind { pct.put("AIR · ${it.airPct}%") }
     }
 
-    /** Media, volume and brightness keys for the computer: the remote-control row of Air mode. */
-    /** Top row: the media / volume / brightness groups chosen in Settings, then the scroll-strip toggle in "On tap" mode. */
-    private fun LinearLayout.mediaRow(screen: Screen) {
+    /** Top row: the media / volume / brightness groups chosen in Settings, equal cells across the full width. */
+    private fun LinearLayout.mediaRow(@Suppress("UNUSED_PARAMETER") screen: Screen) {
         val keys = MEDIA.filter { it.group in media }
-        val toggle = strip == "tap" && screen != Screen.KEYS // Keys has no strip to show
-        mediaCells = keys.size + if (toggle) 1 else 0
-        if (mediaCells == 0) return
+        if (keys.isEmpty()) return
         val row = add(k.box(false), h = 48)
         keys.forEachIndexed { i, m ->
             if (i > 0) row.addRule(p.rule)
             row.add(k.iconButton(m.icon, m.label) { a.media(m.usage) }, w = 0, h = MATCH, weight = 1f)
         }
-        if (toggle) {
-            if (keys.isNotEmpty()) row.addRule(p.rule)
-            val b = row.add(k.iconButton(R.drawable.ic_scroll, "Show or hide scroll strip") { a.toggleStrip() }, w = 0, h = MATCH, weight = 1f)
-            val icon = (b as ViewGroup).getChildAt(0) as android.widget.ImageView
-            bind { icon.setColorFilter(if (it.stripOpen) p.acc else p.ink); b.state(it.stripOpen, "Shown", "Hidden") } // accent = on
-        }
         addRule(p.rule)
+    }
+
+    /** One slot: an eighth of the width (a top-row key when all 8 show). The strip and the wheel button are this wide. */
+    private fun slot(width: Int): Int {
+        val rule = k.dp(2) // what addRule uses
+        return Math.round((width - (MEDIA.size - 1) * rule) / MEDIA.size.toFloat())
     }
 
     /** One gesture per line: what you do on the left, what the computer does on the right. */
@@ -441,11 +461,9 @@ class Builder(
         main()
         val strip = s ?: if (strip == "right" || strip == "tap") add(wheelStrip(left = false), w = 48, h = MATCH) else return
         if (this@Builder.strip == "tap") bind { strip.visibility = if (it.stripOpen) View.VISIBLE else View.GONE }
-        // Same width as one media-row key plus its 2dp rule, so the strip's column lines up with the key above it.
+        // Always one slot plus its 2dp rule, however many top-row keys show, so the pad keeps its size.
         addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
-            val rule = context.dp(2) // what addRule uses
-            val n = mediaCells
-            val want = if (n == 0) context.dp(48) else Math.round((r - l - (n - 1) * rule) / n.toFloat()) + rule
+            val want = slot(r - l) + context.dp(2)
             if (strip.layoutParams.width != want) post { strip.layoutParams = strip.layoutParams.apply { width = want }; strip.requestLayout() }
         }
     }
@@ -622,28 +640,32 @@ class Builder(
     private fun LinearLayout.keyboardPanel() {
         val panel = add(k.box())
         panel.addRule(p.rule)
-        val fieldRow = panel.add(k.box(false), h = 56, ms = 16, me = 16, mt = 8, mb = 8)
-        fieldRow.add(field.adopt(), w = 0, h = MATCH, weight = 1f)
-        // Clipboard button: same height and border as the field, square (Settings → Clipboard button).
+        // The field row is part of the grid: the field spans columns 1-5, the clipboard button is column 6,
+        // right above Backspace and Enter. The field's 8dp start margin stands in for the 4 rules of
+        // columns 1-5, so weights 5:1 land exactly on the column lines below.
+        val fieldRow = panel.add(k.box(false), h = 56)
+        fieldRow.add(field.adopt(), w = 0, h = MATCH, weight = 5f, ms = 8)
+        val clipRule = fieldRow.addRule(p.rule)
         val clip = fieldRow.add(android.widget.FrameLayout(k.ctx).apply {
-            background = k.states(p.bg, p.sf, p.ink)
+            background = k.states(0, p.sf)
             contentDescription = "Type phone clipboard on the computer"
             addView(k.icon(R.drawable.ic_clipboard), android.widget.FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
             setOnClickListener { a.typeClipboard() }
-        }, w = 56, h = MATCH, ms = 8) // square, same height as the field
-        bind { clip.visibility = if (it.clipButton) View.VISIBLE else View.GONE }
+        }, w = 0, h = MATCH, weight = 1f) // Settings → Clipboard button
+        bind { val v = if (it.clipButton) View.VISIBLE else View.GONE; clip.visibility = v; clipRule.visibility = v }
         panel.addRule(p.rule)
         val row1 = panel.add(k.box(false), h = 48)
+        row1.keyCell("esc", "Escape") // left edge, above Tab
         // Each modifier key: [icon][5dp][word], centred as one unit both ways. Ctrl/Alt have no icon.
         class ModCell(val box: LinearLayout, val icon: android.widget.ImageView, val word: TextView)
-        val cells = MODS.mapIndexed { i, name ->
-            if (i > 0) row1.addRule(p.rule)
+        val cells = MODS.map { name ->
+            row1.addRule(p.rule)
             val box = row1.add(k.box(false, Gravity.CENTER).apply { setOnClickListener { a.mod(name) } }, w = 0, h = MATCH, weight = 1f)
             val icon = box.add(k.icon(R.drawable.ic_key_shift), w = 16, h = 16, me = 5)
             val word = box.add(k.label("", KEY_SP, KEY_WEIGHT).apply { includeFontPadding = false }, w = WRAP)
             ModCell(box, icon, word)
         }
-        ROW1_KEYS.forEach { (label, desc) -> row1.addRule(p.rule); row1.keyCell(label, desc) }
+        row1.addRule(p.rule); row1.keyCell("⌫", "Backspace") // right edge, above Enter
         panel.addRule(p.rule)
         val row2 = panel.add(k.box(false), h = 48)
         ROW2_KEYS.forEachIndexed { i, (label, desc) -> if (i > 0) row2.addRule(p.rule); row2.keyCell(label, desc) }
@@ -766,7 +788,7 @@ class Builder(
         val (scroll, selectScroll) = k.segmented("Scroll direction", listOf("Natural", "Traditional")) { a.setNatural(it == 0) }
         list.section("SCROLL DIRECTION", scroll)
         val (stripPick, selectStrip) = k.segmented("Scroll strip", STRIP_LABELS) { a.setStrip(STRIP_MODES[it]) }
-        list.section("SCROLL STRIP", stripPick, "On tap: a scroll button at the end of the top row shows and hides it")
+        list.section("SCROLL STRIP", stripPick, "On tap: the button between Left and Right shows and hides it")
         list.section("TOP ROW BUTTONS", mediaPicker(), "Tap to show or hide each button")
         val (talk, selectTalk) = k.segmented("Talk timer", TALK_LABELS) { a.setTalkMinutes(TALK_MINUTES[it]) }
         list.section("TALK TIMER", talk, "Remote · Slides. Countdown vibrates at 2 minutes left and at time up")

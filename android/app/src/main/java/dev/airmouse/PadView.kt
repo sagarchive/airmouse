@@ -76,8 +76,14 @@ class PadView(ctx: Context, private val actions: UiActions) : View(ctx) {
             paint.color = (palette.bg and 0x00FFFFFF) or (158 shl 24) // 62% of bg
             c.drawRect(border, border, w - border, h - border, paint)
             // Centred on the pad, where the eye already is: what happened, then that it fixes itself.
-            text(c, "Reconnecting…", 20f, Typeface.SANS_SERIF, palette.ink, w / 2, h / 2 - 2 * d, Paint.Align.CENTER, 800)
-            text(c, "Paused until the computer is back · retrying every 3 s", 13f, Typeface.SANS_SERIF, palette.mut, w / 2, h / 2 + 24 * d, Paint.Align.CENTER)
+            // Short pad (Keyboard tab on a small phone): the title alone, centred, rather than a clipped second line.
+            if (h >= 88 * d) {
+                text(c, "Reconnecting…", 20f, Typeface.SANS_SERIF, palette.ink, w / 2, h / 2 - 2 * d, Paint.Align.CENTER, 800)
+                text(c, "Paused until the computer is back · retrying every 3 s", 13f, Typeface.SANS_SERIF, palette.mut, w / 2, h / 2 + 24 * d, Paint.Align.CENTER)
+            } else {
+                val sp = if (h >= 36 * d) 18f else 14f
+                text(c, "Reconnecting…", sp, Typeface.SANS_SERIF, palette.ink, w / 2, h / 2 + sp * 0.45f * d, Paint.Align.CENTER, 800)
+            }
         }
         debugText?.let { text(c, it, 12f, Typeface.MONOSPACE, palette.mut, border + 12 * d, h - border - 10 * d) }
     }

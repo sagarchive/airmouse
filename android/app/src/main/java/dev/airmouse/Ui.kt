@@ -58,6 +58,10 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
                 else -> { actions.key(name); clearField() } // ↑ ↓ esc tab ⏎: the computer's caret is somewhere the field can't show
             }
         }
+
+        // Cut, Paste, Undo… change the computer's text in ways the field can't follow: start the field fresh.
+        override fun shortcut(name: String) { actions.shortcut(name); clearField() }
+        override fun typeClipboard() { actions.typeClipboard(); clearField() }
     }
     private var silent = false
 
@@ -209,8 +213,8 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
     }
 
     private fun styleField(kit: Kit) = field.apply {
-        background = kit.shape(kit.p.bg, kit.p.ink)
-        setPadding(kit.dp(16), 0, kit.dp(16), 0)
+        background = null // a cell of the keyboard grid: the rules around it are its frame
+        setPadding(kit.dp(8), 0, kit.dp(16), 0) // + its 8dp margin = 16dp, like the key labels' inset
         setTextColor(kit.p.ink)
         setHintTextColor(kit.p.mut)
         highlightColor = kit.p.accT

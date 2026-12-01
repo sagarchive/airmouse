@@ -254,7 +254,9 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         override fun run() {
             if (host != null || !registered) return
             if (!resumed && !(s.bgReconnect && KeepAlive.running)) return
-            savedHost()?.let { Log.i(TAG, "retry connect ${it.address} -> ${hid?.connect(it)}") }
+            // A page attempt can outlast 3 s; calling connect again mid-attempt aborts it and starts over.
+            savedHost()?.takeIf { hid?.getConnectionState(it) != BluetoothProfile.STATE_CONNECTING }
+                ?.let { Log.i(TAG, "retry connect ${it.address} -> ${hid?.connect(it)}") }
             handler.postDelayed(this, if (resumed) 3000 else 10_000)
         }
     }
