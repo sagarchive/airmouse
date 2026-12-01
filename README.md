@@ -5,7 +5,7 @@
 Turn your Android phone into a Bluetooth mouse, trackpad and keyboard — wave it (gyro air mouse), use the screen as a trackpad, or type. Works with macOS, Windows and Linux with **nothing installed on the computer**. Free, open source, no ads. Also known as gyro mouse, hover mouse, motion mouse, remote mouse, wireless trackpad, presentation remote or Bluetooth keyboard for PC.
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
-[![Release v1.0.3](https://img.shields.io/badge/release-v1.0.3-blue)](https://github.com/sagarchive/airmouse/releases/latest)
+[![Release v1.0.4](https://img.shields.io/badge/release-v1.0.4-blue)](https://github.com/sagarchive/airmouse/releases/latest)
 [![Android 9+](https://img.shields.io/badge/Android-9%2B-6ED18C?logo=android)](https://developer.android.com/about/versions/pie)
 
 ## Demo
@@ -38,10 +38,15 @@ Sideloading manually? `adb install -r app/build/outputs/apk/release/AirMouse-*-r
 ## Features
 
 - **Air mouse** — wave the phone; the gyroscope moves the cursor (1€ jitter filter, sub-pixel accumulators for smooth slow moves)
-- **Trackpad** — one finger move/click/drag, two fingers scroll & right-click, three fingers for spaces & Mission Control, pinch to zoom; a scroll strip on the right edge with flick momentum
-- **Keyboard** — type with Shift / Ctrl / Alt / Cmd modifiers; media row on every tab
-- **Media row** — previous, play/pause, next, mute, volume −/+, brightness −/+ (brightness works on built-in laptop screens); the phone's own volume buttons change the computer's volume while the app is open
+- **Trackpad** — one finger move/click/drag, two fingers scroll & right-click, three fingers for spaces & Mission Control, pinch to zoom
+- **Scroll strip** — right, left, shown on tap from the top row, or off; flicks keep coasting
+- **Keyboard** — type with Shift / Ctrl / Alt / Cmd modifiers; arrows and Backspace repeat when held; Undo, Cut, Copy, Paste, Select all, Find row; **type the phone's clipboard** on the computer
+- **Remote** — *Slides*: big Next, Previous, hold-to-point with the gyro, black screen, talk timer with countdown alerts, phone volume buttons as the clicker. *Media*: play/pause, hold-to-seek, tracks, volume
+- **Top row** — choose which media, volume and brightness keys show; the phone's own volume buttons change the computer's volume
+- **Stays connected** — switching apps or locking the phone keeps the link; reconnects by itself in the background after the computer sleeps
+- **Per computer** — speeds, scroll and top row remembered for each paired computer
 - **Quick Settings tile** — one tap opens Air mode from the notification shade
+- **Everything optional** — each extra has a switch in Settings
 - **No computer software** — standard Bluetooth HID mouse + keyboard; no Accessibility permission, no kernel driver, no computer-side app
 - **Private** — no network, no accounts, no analytics; settings stay on your phone
 

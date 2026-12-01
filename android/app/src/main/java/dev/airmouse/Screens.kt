@@ -18,21 +18,41 @@ import android.widget.TextView
 import java.util.Locale
 
 /** Per-OS labels for the three-finger swipes: entries 0-3 are the actions, 4-7 the shortcuts they send. */
+private class MediaKey(val icon: Int, val usage: Int, val label: String, val group: String)
 private val MEDIA = listOf(
-    Triple(R.drawable.ic_prev, Hid.PREV, "Previous track"),
-    Triple(R.drawable.ic_play, Hid.PLAY_PAUSE, "Play or pause"),
-    Triple(R.drawable.ic_next, Hid.NEXT, "Next track"),
-    Triple(R.drawable.ic_mute, Hid.MUTE, "Mute"),
-    Triple(R.drawable.ic_vol_down, Hid.VOL_DOWN, "Volume down"),
-    Triple(R.drawable.ic_vol_up, Hid.VOL_UP, "Volume up"),
-    Triple(R.drawable.ic_bright_down, Hid.BRIGHT_DOWN, "Brightness down"),
-    Triple(R.drawable.ic_bright_up, Hid.BRIGHT_UP, "Brightness up"),
+    MediaKey(R.drawable.ic_prev, Hid.PREV, "Previous track", "prev"),
+    MediaKey(R.drawable.ic_play, Hid.PLAY_PAUSE, "Play or pause", "play"),
+    MediaKey(R.drawable.ic_next, Hid.NEXT, "Next track", "next"),
+    MediaKey(R.drawable.ic_mute, Hid.MUTE, "Mute", "mute"),
+    MediaKey(R.drawable.ic_vol_down, Hid.VOL_DOWN, "Volume down", "vol"),
+    MediaKey(R.drawable.ic_vol_up, Hid.VOL_UP, "Volume up", "vol"),
+    MediaKey(R.drawable.ic_bright_down, Hid.BRIGHT_DOWN, "Brightness down", "bright"),
+    MediaKey(R.drawable.ic_bright_up, Hid.BRIGHT_UP, "Brightness up", "bright"),
+)
+/** Settings picker: one icon per group, same order as the row. */
+private val MEDIA_PICKER = listOf(
+    "prev" to (R.drawable.ic_prev to "Previous track"), "play" to (R.drawable.ic_play to "Play or pause"),
+    "next" to (R.drawable.ic_next to "Next track"), "mute" to (R.drawable.ic_mute to "Mute"),
+    "vol" to (R.drawable.ic_vol_up to "Volume buttons"), "bright" to (R.drawable.ic_bright_up to "Brightness buttons"),
 )
 
 private const val COAST_START = 0.4f // dp/ms: a release faster than this keeps scrolling
 private const val COAST_STOP = 0.03f  // dp/ms: momentum ends below this
 
-private val LEGEND = listOf("Tap" to "click", "Hold" to "drag", "Two-finger tap" to "right click", "Right strip" to "scroll")
+private val LEGEND = listOf("Tap" to "click", "Hold" to "drag", "Two-finger tap" to "right click", "Side strip" to "scroll")
+private val SLIDES_LEGEND = listOf(
+    "Point" to "hold and tilt to move the pointer",
+    "Black" to "blanks the slide, press again to return",
+    "Volume buttons" to "up next, down previous",
+)
+private val MEDIA_LEGEND = listOf(
+    "Back · Forward" to "seek in most video players, hold to seek fast",
+    "Volume buttons" to "computer volume",
+)
+private val STRIP_MODES = listOf("right", "left", "tap", "off")
+private val TALK_MINUTES = listOf(0, 5, 10, 15, 20, 30)
+private val TALK_LABELS = listOf("Up", "5", "10", "15", "20", "30")
+private val STRIP_LABELS = listOf("Right", "Left", "On tap", "Off")
 
 val HELP_SHORTCUTS: Map<String, List<String>> = mapOf(
     "macOS" to listOf("Next Space", "Previous Space", "Mission Control", "App Exposé", "⌃→", "⌃←", "⌃↑", "⌃↓"),
@@ -75,16 +95,35 @@ private val TABS = listOf(
     Tab(Screen.PAD, "Trackpad", "Trackpad mode", "pad"),
     Tab(Screen.AIR, "Air mouse", "Air mouse mode", "air"),
     Tab(Screen.KEYS, "Keyboard", "Keyboard", "keys"),
+    Tab(Screen.REMOTE, "Remote", "Slides and media remote", "remote"),
 )
 
 private val MODS = listOf("shift", "ctrl", "alt", "meta")
 
 // Keyboard grid, row 1 after the four modifiers; row 2 on its own. 6 equal cells per row.
 private val ROW1_KEYS = listOf("esc" to "Escape", "tab" to "Tab")
+private val SHORTCUTS = listOf(
+    Triple("undo", "Undo", "Undo"), Triple("cut", "Cut", "Cut"), Triple("copy", "Copy", "Copy"),
+    Triple("paste", "Paste", "Paste"), Triple("all", "All", "Select all"), Triple("find", "Find", "Find"),
+)
 private val ROW2_KEYS = listOf(
     "←" to "Left arrow", "↑" to "Up arrow", "↓" to "Down arrow", "→" to "Right arrow",
     "⌫" to "Backspace", "⏎" to "Enter",
 )
+
+/** Arrow, backspace and enter keys are drawn: text glyphs come from different fonts and never match in size. */
+private val KEY_ICONS = mapOf(
+    "←" to R.drawable.ic_key_left, "↑" to R.drawable.ic_key_up, "↓" to R.drawable.ic_key_down, "→" to R.drawable.ic_key_right,
+    "⌫" to R.drawable.ic_key_backspace, "⏎" to R.drawable.ic_key_enter,
+)
+
+/** One label style for every key on the Keyboard tab, so the rows read as one grid. */
+private const val KEY_SP = 14f
+private const val KEY_WEIGHT = 700
+private val KEY_TEXT = mapOf("esc" to "Esc", "tab" to "Tab") // shown capitalised like Shift / Ctrl; the key names stay
+
+/** Keys that repeat while held, like on a hardware keyboard. */
+private val REPEAT_KEYS = setOf("⌫", "←", "→", "↑", "↓")
 
 private val GESTURES = listOf(
     "One finger" to "Move pointer", "Tap" to "Click", "Double tap" to "Double click",
@@ -117,6 +156,10 @@ class Builder(
     private val field: EditText,
 ) {
     val binders = mutableListOf<(UiState) -> Unit>()
+    var strip = "right" // scroll strip placement, set before build (Ui rebuilds when it changes)
+    var media: Set<String> = MEDIA_GROUPS_ALL // top-row groups shown, set before build
+    var remoteTab = true // show the Remote tab, set before build
+    private var mediaCells = 0 // cells in the top row as built, so the scroll strip can match one cell
     private val p = k.p
 
     private fun bind(f: (UiState) -> Unit) { binders += f }
@@ -131,7 +174,7 @@ class Builder(
         Screen.PERM, Screen.BT_OFF, Screen.UNSUPPORTED -> notice(NOTICES.getValue(screen))
         Screen.PAIR -> pair()
         Screen.COMPUTERS -> computers()
-        Screen.PAD, Screen.AIR, Screen.KEYS -> inUse(screen)
+        Screen.PAD, Screen.AIR, Screen.KEYS, Screen.REMOTE -> inUse(screen)
         Screen.SETTINGS -> settings()
         Screen.HELP -> help()
     }
@@ -257,15 +300,15 @@ class Builder(
         if (screen != Screen.KEYS) header()
         tabs(screen)
         when (screen) {
-            Screen.AIR -> { mediaRow(); airPanel() } // media keys on top; the panel itself clicks
-            Screen.KEYS -> { mediaRow(); addView(pad.adopt(), LinearLayout.LayoutParams(MATCH, 0, 1f)); keyboardPanel() }
+            Screen.AIR -> { mediaRow(screen); airPanel() } // media keys on top; the panel itself clicks
+            Screen.KEYS -> { mediaRow(screen); addView(pad.adopt(), LinearLayout.LayoutParams(MATCH, 0, 1f)); keyboardPanel() }
+            Screen.REMOTE -> remotePanel() // it is the remote, so no top row
             // Full-size pad with a scroll strip on the right, edge to edge. The system bars are hidden here and
             // the pad area excludes itself from Back except mid-edge (Ui.applySystemBars, excludeEdgesButMiddle).
             else -> {
-                mediaRow()
+                mediaRow(screen)
                 val area = add(k.box(false), h = 0, weight = 1f)
-                area.add(pad.adopt(), w = 0, h = MATCH, weight = 1f)
-                area.add(wheelStrip(), w = 48, h = MATCH)
+                area.withStrip { add(pad.adopt(), w = 0, h = MATCH, weight = 1f) }
                 area.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.excludeEdgesButMiddle(r - l, b - t) }
                 clickBar(gap = 0)
             }
@@ -299,7 +342,7 @@ class Builder(
     private fun LinearLayout.tabs(screen: Screen) {
         addRule(p.rule)
         val row = add(k.box(false), h = 52)
-        TABS.forEachIndexed { i, t ->
+        TABS.filter { remoteTab || it.screen != Screen.REMOTE }.forEachIndexed { i, t ->
             if (i > 0) row.addRule(p.rule)
             val on = t.screen == screen
             val cell = k.label(t.label, 15f, 800, if (on) p.bg else p.ink).apply {
@@ -355,40 +398,67 @@ class Builder(
         chip.add(dot, w = 6, h = 6, me = 10)
         val pct = chip.add(k.label("", 11f, 800, p.mut, em = 0.18f), w = WRAP)
         left.add(legend(), w = WRAP, mt = 20)
-        panel.add(wheelStrip(), w = 48, h = MATCH)
         left.contentDescription = "Air mouse panel. Tap to click, hold to drag, two-finger tap to right click."
         left.setOnTouchListener { _, e -> a.airTouch(e); true }
-        // Full screen like the pad: edge to edge; edge swipes belong to the panel except mid-edge (Back).
-        addView(panel, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        panel.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.excludeEdgesButMiddle(r - l, b - t) }
+        // Full screen like the pad, strip outside the panel border; edge swipes belong to the panel except mid-edge (Back).
+        val area = add(k.box(false), h = 0, weight = 1f)
+        area.withStrip { add(panel, w = 0, h = MATCH, weight = 1f) }
+        area.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.excludeEdgesButMiddle(r - l, b - t) }
         bind { pct.put("AIR · ${it.airPct}%") }
     }
 
     /** Media, volume and brightness keys for the computer: the remote-control row of Air mode. */
-    private fun LinearLayout.mediaRow() {
+    /** Top row: the media / volume / brightness groups chosen in Settings, then the scroll-strip toggle in "On tap" mode. */
+    private fun LinearLayout.mediaRow(screen: Screen) {
+        val keys = MEDIA.filter { it.group in media }
+        val toggle = strip == "tap" && screen != Screen.KEYS // Keys has no strip to show
+        mediaCells = keys.size + if (toggle) 1 else 0
+        if (mediaCells == 0) return
         val row = add(k.box(false), h = 48)
-        MEDIA.forEachIndexed { i, (icon, usage, label) ->
+        keys.forEachIndexed { i, m ->
             if (i > 0) row.addRule(p.rule)
-            row.add(k.iconButton(icon, label) { a.media(usage) }, w = 0, h = MATCH, weight = 1f)
+            row.add(k.iconButton(m.icon, m.label) { a.media(m.usage) }, w = 0, h = MATCH, weight = 1f)
+        }
+        if (toggle) {
+            if (keys.isNotEmpty()) row.addRule(p.rule)
+            val b = row.add(k.iconButton(R.drawable.ic_scroll, "Show or hide scroll strip") { a.toggleStrip() }, w = 0, h = MATCH, weight = 1f)
+            val icon = (b as ViewGroup).getChildAt(0) as android.widget.ImageView
+            bind { icon.setColorFilter(if (it.stripOpen) p.acc else p.ink); b.state(it.stripOpen, "Shown", "Hidden") } // accent = on
         }
         addRule(p.rule)
     }
 
     /** One gesture per line: what you do on the left, what the computer does on the right. */
-    private fun legend(): View = k.box(gravity = Gravity.CENTER_HORIZONTAL).apply {
-        LEGEND.forEach { (gesture, result) ->
+    private fun legend(lines: List<Pair<String, String>> = LEGEND): View = k.box(gravity = Gravity.CENTER_HORIZONTAL).apply {
+        lines.forEach { (gesture, result) ->
             add(k.label("$gesture · $result", 11f, 600, p.mut, em = 0.06f).centered(), w = WRAP, mt = 4)
         }
     }
 
-    private fun wheelStrip(): View {
+    /** Main surface plus the scroll strip where Settings puts it: right, left, right on tap, or none. */
+    private fun LinearLayout.withStrip(main: LinearLayout.() -> Unit) {
+        val s = if (strip == "left") add(wheelStrip(left = true), w = 48, h = MATCH) else null
+        main()
+        val strip = s ?: if (strip == "right" || strip == "tap") add(wheelStrip(left = false), w = 48, h = MATCH) else return
+        if (this@Builder.strip == "tap") bind { strip.visibility = if (it.stripOpen) View.VISIBLE else View.GONE }
+        // Same width as one media-row key plus its 2dp rule, so the strip's column lines up with the key above it.
+        addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
+            val rule = context.dp(2) // what addRule uses
+            val n = mediaCells
+            val want = if (n == 0) context.dp(48) else Math.round((r - l - (n - 1) * rule) / n.toFloat()) + rule
+            if (strip.layoutParams.width != want) post { strip.layoutParams = strip.layoutParams.apply { width = want }; strip.requestLayout() }
+        }
+    }
+
+    private fun wheelStrip(left: Boolean): View {
         val strip = k.box(false)
         strip.contentDescription = "Scroll wheel. Drag up or down."
-        strip.addRule(p.rule)
+        if (!left) strip.addRule(p.rule) // the rule faces the pad
         val col = strip.add(k.box(gravity = Gravity.CENTER_HORIZONTAL).apply {
             setBackgroundColor(p.sf)
             setPadding(0, dp(16), 0, dp(16))
         }, w = 0, h = MATCH, weight = 1f)
+        if (left) strip.addRule(p.rule)
         col.add(k.icon(R.drawable.ic_chevron_up), w = 16, h = 16)
         col.add(Dashes(k.ctx, p), w = 16, h = 0, weight = 1f, mt = 12, mb = 12)
         col.add(k.icon(R.drawable.ic_chevron_down), w = 16, h = 16)
@@ -430,11 +500,138 @@ class Builder(
         return strip
     }
 
+    // ---- Remote tab ----
+
+    private fun LinearLayout.remotePanel() {
+        val (pick, select) = k.segmented("Remote mode", listOf("Slides", "Media")) { a.setRemoteMode(if (it == 0) "slides" else "media") }
+        add(pick, ms = 16, me = 16, mt = 12, mb = 12)
+        addRule(p.rule)
+        val slides = add(k.box(), h = 0, weight = 1f)
+        val media = add(k.box(), h = 0, weight = 1f)
+        slides.slidesPanel()
+        media.mediaPanel()
+        bind { s ->
+            select(if (s.remoteMode == "media") 1 else 0)
+            slides.visibility = if (s.remoteMode == "media") View.GONE else View.VISIBLE
+            media.visibility = if (s.remoteMode == "media") View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun LinearLayout.slidesPanel() {
+        val timer = add(k.box(gravity = Gravity.CENTER).apply {
+            background = k.states(0, p.sf)
+            contentDescription = "Talk timer. Tap to start, pause or resume. Hold to stop."
+            setOnClickListener { a.timerTap() }
+            setOnLongClickListener { a.timerStop(); true }
+        }, h = 96)
+        val time = timer.add(k.label("", 40f, 800).apply { gravity = Gravity.CENTER }, w = MATCH)
+        val hint = timer.add(k.label("", 12f, 600, p.mut, em = 0.12f).apply { gravity = Gravity.CENTER }, w = MATCH, mt = 4)
+        addRule(p.rule)
+        add(remoteCell(R.drawable.ic_next, "Next", 26f, "Next slide") { a.slide("next") }, h = 0, weight = 1f)
+        addRule(p.rule)
+        val row = add(k.box(false), h = 96)
+        row.add(remoteCell(R.drawable.ic_prev, "Previous", 15f, "Previous slide") { a.slide("prev") }, w = 0, h = MATCH, weight = 1f)
+        row.addRule(p.rule)
+        val point = row.add(remoteCell(R.drawable.ic_pointer, "Point", 15f, "Hold to move the pointer by tilting the phone") {}, w = 0, h = MATCH, weight = 1f)
+        point.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { a.point(true); v.isPressed = true }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { a.point(false); v.isPressed = false; if (e.actionMasked == MotionEvent.ACTION_UP) v.performClick() }
+            }
+            true
+        }
+        row.addRule(p.rule)
+        row.add(remoteCell(R.drawable.ic_screen_off, "Black", 15f, "Black screen") { a.slide("black") }, w = 0, h = MATCH, weight = 1f)
+        addRule(p.rule)
+        add(legend(SLIDES_LEGEND).apply { setPadding(0, dp(10), 0, dp(14)) }) // same style as the Air mode legend
+        bind { s ->
+            val idle = s.timer.isEmpty()
+            time.put(if (idle) "%02d:00".format(s.talkMinutes) else s.timer)
+            time.setTextColor(when { idle || s.timerPaused -> p.mut; s.overtime -> p.acc; else -> p.ink }) // overtime = the accent
+            hint.put(when {
+                idle && s.talkMinutes > 0 -> "${s.talkMinutes} MIN COUNTDOWN · TAP TO START OR PRESS NEXT"
+                idle -> "TAP TO START · OR PRESS NEXT"
+                s.timerPaused -> "PAUSED · TAP TO RESUME · HOLD TO STOP"
+                s.overtime -> "OVER TIME · TAP TO PAUSE · HOLD TO STOP"
+                else -> "TAP TO PAUSE · HOLD TO STOP"
+            })
+            // Point held = active: the accent fills it, like every other "on" state.
+            point.setBackgroundColor(if (s.pointing) p.acc else 0)
+            (point as ViewGroup).forEachTinted(if (s.pointing) p.onAcc else p.ink)
+        }
+    }
+
+    private fun LinearLayout.mediaPanel() {
+        add(remoteCell(R.drawable.ic_play, "Play / pause", 26f, "Play or pause") { a.media(Hid.PLAY_PAUSE) }, h = 0, weight = 1f)
+        listOf(
+            listOf(Triple(R.drawable.ic_back, "Back", { a.key("←") }), Triple(R.drawable.ic_arrow_right, "Forward", { a.key("→") })),
+            listOf(Triple(R.drawable.ic_prev, "Previous", { a.media(Hid.PREV) }), Triple(R.drawable.ic_next, "Next", { a.media(Hid.NEXT) })),
+            listOf(Triple(R.drawable.ic_vol_down, "Quieter", { a.media(Hid.VOL_DOWN) }), Triple(R.drawable.ic_mute, "Mute", { a.media(Hid.MUTE) }),
+                Triple(R.drawable.ic_vol_up, "Louder", { a.media(Hid.VOL_UP) })),
+        ).forEach { cells ->
+            addRule(p.rule)
+            val row = add(k.box(false), h = 96)
+            cells.forEachIndexed { i, (icon, label, go) ->
+                if (i > 0) row.addRule(p.rule)
+                val cell = row.add(remoteCell(icon, label, 15f, label) { go() }, w = 0, h = MATCH, weight = 1f)
+                if (label == "Back" || label == "Forward") cell.repeatWhileHeld(go) // hold = fast seek
+            }
+        }
+        addRule(p.rule)
+        add(legend(MEDIA_LEGEND).apply { setPadding(0, dp(10), 0, dp(14)) })
+    }
+
+    /**
+     * Hold to repeat, speeding up like a held keyboard key: one press now, then after 350 ms every 160 ms,
+     * shrinking to 45 ms. Taps still send exactly one press; TalkBack activation goes through onClick.
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility") // touch is handled here; onClick stays for TalkBack
+    private fun View.repeatWhileHeld(action: () -> Unit) {
+        var gap = 160L
+        val again = object : Runnable {
+            override fun run() { action(); gap = (gap * 0.85).toLong().coerceAtLeast(45L); postDelayed(this, gap) }
+        }
+        setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { v.isPressed = true; action(); gap = 160L; postDelayed(again, 350L) }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v.isPressed = false; removeCallbacks(again) }
+            }
+            true
+        }
+    }
+
+    /** Remote button: icon over a label, centred; pressed fill like every other key. */
+    private fun remoteCell(icon: Int, label: String, sp: Float, desc: String, onClick: () -> Unit): View =
+        k.box(gravity = Gravity.CENTER).apply {
+            background = k.states(0, p.sf)
+            contentDescription = desc
+            val big = sp > 20f
+            add(k.icon(icon), w = if (big) 40 else 24, h = if (big) 40 else 24)
+            add(k.label(label, sp, 800), w = WRAP, mt = if (big) 14 else 8)
+            setOnClickListener { onClick() }
+        }
+
+    private fun ViewGroup.forEachTinted(color: Int) {
+        for (i in 0 until childCount) when (val c = getChildAt(i)) {
+            is android.widget.ImageView -> c.setColorFilter(color)
+            is TextView -> c.setTextColor(color)
+        }
+    }
+
     /** Field, then a 2 × 6 grid: modifiers + esc/tab, arrows + ⌫/⏎. Even rows, no spare space. */
     private fun LinearLayout.keyboardPanel() {
         val panel = add(k.box())
         panel.addRule(p.rule)
-        panel.add(field.adopt(), h = 52, ms = 16, me = 16, mt = 8, mb = 8)
+        val fieldRow = panel.add(k.box(false), h = 56, ms = 16, me = 16, mt = 8, mb = 8)
+        fieldRow.add(field.adopt(), w = 0, h = MATCH, weight = 1f)
+        // Clipboard button: same height and border as the field, square (Settings → Clipboard button).
+        val clip = fieldRow.add(android.widget.FrameLayout(k.ctx).apply {
+            background = k.states(p.bg, p.sf, p.ink)
+            contentDescription = "Type phone clipboard on the computer"
+            addView(k.icon(R.drawable.ic_clipboard), android.widget.FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+            setOnClickListener { a.typeClipboard() }
+        }, w = 56, h = MATCH, ms = 8) // square, same height as the field
+        bind { clip.visibility = if (it.clipButton) View.VISIBLE else View.GONE }
         panel.addRule(p.rule)
         val row1 = panel.add(k.box(false), h = 48)
         // Each modifier key: [icon][5dp][word], centred as one unit both ways. Ctrl/Alt have no icon.
@@ -443,15 +640,28 @@ class Builder(
             if (i > 0) row1.addRule(p.rule)
             val box = row1.add(k.box(false, Gravity.CENTER).apply { setOnClickListener { a.mod(name) } }, w = 0, h = MATCH, weight = 1f)
             val icon = box.add(k.icon(R.drawable.ic_key_shift), w = 16, h = 16, me = 5)
-            val word = box.add(k.label("", 13f, 800).apply { includeFontPadding = false }, w = WRAP)
+            val word = box.add(k.label("", KEY_SP, KEY_WEIGHT).apply { includeFontPadding = false }, w = WRAP)
             ModCell(box, icon, word)
         }
         ROW1_KEYS.forEach { (label, desc) -> row1.addRule(p.rule); row1.keyCell(label, desc) }
         panel.addRule(p.rule)
         val row2 = panel.add(k.box(false), h = 48)
         ROW2_KEYS.forEachIndexed { i, (label, desc) -> if (i > 0) row2.addRule(p.rule); row2.keyCell(label, desc) }
+        // Shortcut row (Settings → Shortcut keys): same 6-column grid as the rows above.
+        val shortRule = panel.addRule(p.rule)
+        val row3 = panel.add(k.box(false), h = 48)
+        SHORTCUTS.forEachIndexed { i, (name, label, desc) ->
+            if (i > 0) row3.addRule(p.rule)
+            row3.add(k.label(label, KEY_SP, KEY_WEIGHT).apply {
+                gravity = Gravity.CENTER
+                background = k.states(0, p.sf)
+                contentDescription = desc
+                setOnClickListener { a.shortcut(name) }
+            }, w = 0, h = MATCH, weight = 1f)
+        }
+        bind { val v = if (it.shortcuts) View.VISIBLE else View.GONE; row3.visibility = v; shortRule.visibility = v }
         bind { s ->
-            field.hint = "Type to ${s.computerName.ifEmpty { "computer" }} · US layout"
+            field.hint = "Type on ${s.computerName.ifEmpty { "your computer" }}"
             MODS.forEachIndexed { i, name ->
                 val on = name in s.heldMods
                 val cell = cells[i]
@@ -469,12 +679,15 @@ class Builder(
     }
 
     private fun LinearLayout.keyCell(label: String, desc: String) {
-        add(k.label(label, 15f, 600).apply {
-            gravity = Gravity.CENTER
-            background = k.states(0, p.sf)
-            contentDescription = desc
-            setOnClickListener { a.key(label) }
-        }, w = 0, h = MATCH, weight = 1f)
+        val icon = KEY_ICONS[label]
+        val cell = if (icon != null) android.widget.FrameLayout(k.ctx).apply {
+            addView(k.icon(icon), android.widget.FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+        } else k.label(KEY_TEXT[label] ?: label, KEY_SP, KEY_WEIGHT).apply { gravity = Gravity.CENTER }
+        cell.background = k.states(0, p.sf)
+        cell.contentDescription = desc
+        cell.setOnClickListener { a.key(label) } // TalkBack; touch below
+        if (label in REPEAT_KEYS) cell.repeatWhileHeld { a.key(label) } // hold = repeat, like a real keyboard
+        add(cell, w = 0, h = MATCH, weight = 1f)
     }
 
     // ---- settings and help ----
@@ -493,6 +706,31 @@ class Builder(
         s.add(control, mt = 10)
         note?.let { s.add(k.label(it, 13f, 400, p.mut), w = WRAP, mt = 10) }
         addRule(p.rule)
+    }
+
+    /** Multi-select twin of the segmented control: same border, height and selected fill, icons instead of words. */
+    private fun mediaPicker(): View {
+        val group = k.box(false).apply {
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+            background = k.shape(0, p.ink)
+            contentDescription = "Top row buttons"
+        }
+        MEDIA_PICKER.forEachIndexed { i, (key, iconDesc) ->
+            if (i > 0) group.addRule(p.mut) // grey: visible between two shown (ink) cells and two hidden (bg) cells alike
+            val cell = group.add(android.widget.FrameLayout(k.ctx).apply {
+                contentDescription = iconDesc.second
+                setOnClickListener { a.toggleMediaKey(key) }
+            }, w = 0, h = 48, weight = 1f)
+            val icon = k.icon(iconDesc.first)
+            cell.addView(icon, android.widget.FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+            bind { s ->
+                val on = key in s.mediaKeys
+                cell.setBackgroundColor(if (on) p.ink else 0)
+                icon.setColorFilter(if (on) p.bg else p.ink)
+                cell.state(on, "Shown", "Hidden")
+            }
+        }
+        return group
     }
 
     private fun LinearLayout.toggleRow(
@@ -527,7 +765,19 @@ class Builder(
         }
         val (scroll, selectScroll) = k.segmented("Scroll direction", listOf("Natural", "Traditional")) { a.setNatural(it == 0) }
         list.section("SCROLL DIRECTION", scroll)
+        val (stripPick, selectStrip) = k.segmented("Scroll strip", STRIP_LABELS) { a.setStrip(STRIP_MODES[it]) }
+        list.section("SCROLL STRIP", stripPick, "On tap: a scroll button at the end of the top row shows and hides it")
+        list.section("TOP ROW BUTTONS", mediaPicker(), "Tap to show or hide each button")
+        val (talk, selectTalk) = k.segmented("Talk timer", TALK_LABELS) { a.setTalkMinutes(TALK_MINUTES[it]) }
+        list.section("TALK TIMER", talk, "Remote · Slides. Countdown vibrates at 2 minutes left and at time up")
+        bind { selectTalk(TALK_MINUTES.indexOf(it.talkMinutes).coerceAtLeast(0)) }
         list.toggleRow("Haptic on click", "A short tick on every click", onToggle = a::setHaptics) { it.haptics }
+        list.toggleRow("Shortcut keys", "Keyboard tab: undo, cut, copy, paste, select all, find", onToggle = a::setShortcuts) { it.shortcuts }
+        list.toggleRow("Keep screen on", "While a computer is connected", onToggle = a::setKeepAwake) { it.keepAwake }
+        list.toggleRow("Clipboard button", "Keyboard tab: type what you copied on the phone", onToggle = { a.setFlag("clipButton", it) }) { it.clipButton }
+        list.toggleRow("Remote tab", "Slides clicker and media remote", onToggle = { a.setFlag("remoteTab", it) }) { it.remoteTab }
+        list.toggleRow("Settings per computer", "Speeds, scroll and top row remembered for each computer", onToggle = { a.setFlag("perComputer", it) }) { it.perComputer }
+        list.toggleRow("Reconnect in background", "Keeps trying every 10 s after the computer sleeps or walks away", onToggle = { a.setFlag("bgReconnect", it) }) { it.bgReconnect }
         list.toggleRow("Hold to move", "Air mode: pointer moves only while your thumb rests on the panel", onToggle = a::setClutch) { it.clutch }
         list.toggleRow("Show touch debug", "Finger count and last gesture on the pad", onToggle = a::setDebug) { it.debug }
 
@@ -546,6 +796,7 @@ class Builder(
             name.put(s.computerName)
             link.put(if (s.retrying) "Reconnecting" else "Connected")
             selectScroll(if (s.natural) 0 else 1)
+            selectStrip(STRIP_MODES.indexOf(s.strip).coerceAtLeast(0))
         }
     }
 

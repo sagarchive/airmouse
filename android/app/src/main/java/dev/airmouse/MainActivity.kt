@@ -96,19 +96,24 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         prefs = getSharedPreferences("airmouse", MODE_PRIVATE)
         sensors = getSystemService(SensorManager::class.java)
         inUse = if (gyro == null || prefs.getString("mode", "air") == "pad") Screen.PAD else Screen.AIR
-        air.gain = prefs.getFloat("airGainV2", AIR_MAX.toFloat()).toDouble() // default: fastest; users turn it down
-        trackpad.gain = prefs.getFloat("padGainV2", PAD_DEFAULT.toFloat()).toDouble()
         s = s.copy(
             dark = isDark(resources.configuration),
-            natural = prefs.getBoolean("natural", true),
             haptics = prefs.getBoolean("haptics", true),
             debug = prefs.getBoolean("debug", false),
             clutch = prefs.getBoolean("clutch", false),
+            shortcuts = prefs.getBoolean("shortcuts", true),
+            keepAwake = prefs.getBoolean("keepAwake", true),
+            clipButton = prefs.getBoolean("clipButton", true),
+            remoteTab = prefs.getBoolean("remoteTab", true),
+            perComputer = prefs.getBoolean("perComputer", true),
+            bgReconnect = prefs.getBoolean("bgReconnect", true),
+            remoteMode = prefs.getString("remoteMode", "slides") ?: "slides",
+            talkMinutes = prefs.getInt("talkMinutes", 0),
         )
+        loadProfile()
         ui = Ui(this, this)
         setContentView(ui.root)
         val filter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
@@ -149,7 +154,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     private val btState = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
-                BluetoothAdapter.STATE_OFF -> { host = null; hid = null; registered = false; proxyPending = false; go(Screen.BT_OFF) }
+                BluetoothAdapter.STATE_OFF -> { host = null; hid = null; registered = false; registering = false; proxyPending = false; go(Screen.BT_OFF) }
                 BluetoothAdapter.STATE_ON -> if (s.screen == Screen.BT_OFF) start()
             }
         }
@@ -163,18 +168,20 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
 
         // Bluetooth stack restarted: our registration is gone, so get a fresh proxy.
         override fun onServiceDisconnected(profile: Int) {
-            hid = null; host = null; registered = false; refresh(); updateSensors()
+            hid = null; host = null; registered = false; registering = false; refresh(); updateSensors()
             handler.postDelayed({ if (adapter?.isEnabled == true) start() }, 1000)
         }
     }
 
     // Android's HID service unregisters the app whenever it leaves the foreground, so this runs
     // again on every return (onResume), not only once at startup.
+    private var registering = false // registerApp accepted, onAppStatusChanged not yet called
+
     private fun register(attempt: Int = 0) {
         val device = hid ?: return
-        if (registered) return
+        if (registered || registering) return // a second call would be refused and trigger a needless re-register
         val sdp = BluetoothHidDeviceAppSdpSettings("AirMouse", "Phone air mouse", "AirMouse", BluetoothHidDevice.SUBCLASS1_COMBO, Hid.DESCRIPTOR)
-        if (device.registerApp(sdp, null, null, mainExecutor, hidCallback)) return
+        if (device.registerApp(sdp, null, null, mainExecutor, hidCallback)) { registering = true; return }
         // Refused: usually our own earlier registration is still held ("another app is registered").
         // Release it and retry; only repeated refusals mean the phone really lacks the HID profile.
         if (attempt >= REGISTER_RETRIES) return go(Screen.UNSUPPORTED)
@@ -186,6 +193,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     private val hidCallback = object : BluetoothHidDevice.Callback() {
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
             this@MainActivity.registered = registered
+            registering = false
             Log.i(TAG, "app registered=$registered plugged=${pluggedDevice?.address}")
             if (!registered) { host = null; buttons = 0; KeepAlive.stop(this@MainActivity); refresh(); updateSensors() }
             if (registered) {
@@ -205,7 +213,9 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
             when (state) {
                 BluetoothProfile.STATE_CONNECTED -> {
                     if (host == null && s.retrying) ui.buzz(lost = false) // back after a drop
+                    val switched = prefs.getString("host", null) != device.address
                     host = device; connecting = null
+                    if (switched) { prefs.edit().putString("host", device.address).apply(); loadProfile() }
                     keepAlive(device)
                     sendBattery()
                     prefs.edit().putString("host", device.address).apply()
@@ -215,6 +225,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     if (device.address == connecting) connecting = null
+                    if (device == host && s.bgReconnect) KeepAlive.show(this@MainActivity, "AirMouse is reconnecting", "Waiting for ${device.name ?: "your computer"} · tries every 10 s in the background")
                     if (device == host) { host = null; buttons = 0; ui.buzz(lost = true) }
                     handler.removeCallbacks(reconnect); handler.postDelayed(reconnect, 3000)
                 }
@@ -237,12 +248,14 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
 
     private fun savedHost() = prefs.getString("host", null)?.let { a -> adapter?.bondedDevices?.firstOrNull { it.address == a } }
 
-    // Retries every 3 s while the app is open and the last computer is away.
+    // Retries while the last computer is away: every 3 s in the foreground, every 10 s in the background
+    // (Settings → Reconnect in background; the keep-alive service keeps the registration alive there).
     private val reconnect = object : Runnable {
         override fun run() {
-            if (host != null || !resumed || !registered) return
+            if (host != null || !registered) return
+            if (!resumed && !(s.bgReconnect && KeepAlive.running)) return
             savedHost()?.let { Log.i(TAG, "retry connect ${it.address} -> ${hid?.connect(it)}") }
-            handler.postDelayed(this, 3000)
+            handler.postDelayed(this, if (resumed) 3000 else 10_000)
         }
     }
 
@@ -269,7 +282,8 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         // Air mode points with the phone's top edge, so it stays portrait; the rest follows the user's rotation.
         requestedOrientation = if (screen == Screen.AIR) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
-        s = s.copy(screen = screen)
+        if (screen != Screen.REMOTE) pointing = false // leaving mid-hold must not leave the gyro running
+        s = s.copy(screen = screen, pointing = pointing)
         refresh()
         updateSensors()
     }
@@ -302,6 +316,9 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
             airPct = (air.gain / AIR_MAX * 100).toInt(),
             padPct = (trackpad.gain / PAD_DEFAULT * 100).toInt(),
         )
+        // Keep screen on: only while a computer is connected, so an idle app never holds the screen.
+        if (s.keepAwake && host != null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ui.render(s)
     }
 
@@ -354,7 +371,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     // Back: any inner screen returns to Trackpad / Air mouse; from there it asks before closing.
     private fun back() {
         when (s.screen) {
-            Screen.KEYS, Screen.SETTINGS, Screen.HELP -> go(inUse)
+            Screen.KEYS, Screen.REMOTE, Screen.SETTINGS, Screen.HELP -> go(inUse)
             Screen.PAIR -> nav("stopPair")
             Screen.COMPUTERS -> if (savedHost() != null) go(inUse) else finish()
             Screen.PAD, Screen.AIR -> confirmClose()
@@ -373,7 +390,8 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val usage = VOLUME_KEYS[keyCode]
         if (usage == null || host == null) return super.onKeyDown(keyCode, event)
-        media(usage)
+        if (s.screen == Screen.REMOTE && s.remoteMode == "slides") slide(if (usage == Hid.VOL_UP) "next" else "prev") // up = next
+        else media(usage)
         return true
     }
 
@@ -395,9 +413,169 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         refresh()
     }
 
-    override fun setNatural(v: Boolean) { prefs.edit().putBoolean("natural", v).apply(); s = s.copy(natural = v); refresh() }
+    override fun setNatural(v: Boolean) { save { putBoolean(it("natural"), v) }; s = s.copy(natural = v); refresh() }
     override fun setHaptics(v: Boolean) { prefs.edit().putBoolean("haptics", v).apply(); s = s.copy(haptics = v); refresh() }
     override fun setClutch(v: Boolean) { prefs.edit().putBoolean("clutch", v).apply(); s = s.copy(clutch = v); refresh() }
+    override fun setStrip(mode: String) { save { putString(it("strip"), mode) }; s = s.copy(strip = mode, stripOpen = false); refresh() }
+    override fun toggleStrip() { s = s.copy(stripOpen = !s.stripOpen); refresh() }
+    override fun setShortcuts(v: Boolean) { prefs.edit().putBoolean("shortcuts", v).apply(); s = s.copy(shortcuts = v); refresh() }
+    override fun toggleMediaKey(group: String) {
+        val now = if (group in s.mediaKeys) s.mediaKeys - group else s.mediaKeys + group
+        save { putStringSet(it("media"), now) }; s = s.copy(mediaKeys = now); refresh()
+    }
+    // ---- per-computer settings ----
+
+    /** Writes a setting both as the default for new computers and, when per-computer is on, for this computer. */
+    private fun save(write: android.content.SharedPreferences.Editor.((String) -> String) -> Unit) {
+        val e = prefs.edit()
+        e.write { it }
+        val a = currentAddress()
+        if (s.perComputer && a != null) e.write { "$it@$a" }
+        e.apply()
+    }
+
+    /** Loads speeds, scroll direction, strip and top row for the current computer, falling back to the defaults. */
+    private fun loadProfile() {
+        val a = currentAddress().takeIf { s.perComputer }
+        fun k(key: String) = if (a != null && prefs.contains("$key@$a")) "$key@$a" else key
+        air.gain = prefs.getFloat(k("airGainV2"), AIR_MAX.toFloat()).toDouble() // default: fastest; users turn it down
+        trackpad.gain = prefs.getFloat(k("padGainV2"), PAD_DEFAULT.toFloat()).toDouble()
+        s = s.copy(
+            natural = prefs.getBoolean(k("natural"), true),
+            strip = prefs.getString(k("strip"), "right") ?: "right",
+            mediaKeys = prefs.getStringSet(k("media"), null)?.toSet() ?: MEDIA_GROUPS_ALL,
+        )
+    }
+
+    override fun setFlag(key: String, v: Boolean) {
+        prefs.edit().putBoolean(key, v).apply()
+        s = when (key) {
+            "clipButton" -> s.copy(clipButton = v)
+            "remoteTab" -> s.copy(remoteTab = v)
+            "perComputer" -> s.copy(perComputer = v)
+            "bgReconnect" -> s.copy(bgReconnect = v)
+            else -> return
+        }
+        if (key == "perComputer") loadProfile()
+        if (key == "remoteTab" && !v && s.screen == Screen.REMOTE) return go(inUse)
+        refresh()
+    }
+
+    // ---- clipboard → computer ----
+
+    private var typing = ""
+    private var typed = 0
+    private val typer = object : Runnable {
+        override fun run() {
+            if (host == null || typed >= typing.length) { typing = ""; return }
+            Hid.keyFor(typing[typed++])?.let { (m, k) -> sendKeys(m, k) }
+            handler.postDelayed(this, TYPE_GAP_MS)
+        }
+    }
+
+    override fun typeClipboard() {
+        if (host == null) return toast("Connect a computer first")
+        val clip = getSystemService(android.content.ClipboardManager::class.java).primaryClip
+        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().replace("\r", "").take(CLIP_MAX)
+        if (text.isEmpty()) return toast("Phone clipboard is empty")
+        val keep = text.filter { Hid.keyFor(it) != null }
+        val skipped = text.length - keep.length
+        handler.removeCallbacks(typer)
+        typing = keep; typed = 0
+        handler.post(typer)
+        toast("Typing ${keep.length} characters" + if (skipped > 0) " · $skipped not on a US keyboard skipped" else "")
+    }
+
+    private fun toast(msg: String) = android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+
+    // ---- Remote tab: slides + media ----
+
+    override fun setRemoteMode(mode: String) {
+        prefs.edit().putString("remoteMode", mode).apply()
+        pointing = false; updateSensors()
+        s = s.copy(remoteMode = mode, pointing = false); refresh()
+    }
+
+    private var talkStart = 0L // uptime ms the talk timer started, 0 = not running
+    private var talkAlerts = 0  // countdown buzzes already given: 1 = two-minute warning, 2 = time up
+    private val talkTick = object : Runnable {
+        override fun run() {
+            if (talkStart == 0L) return
+            val sec = (SystemClock.uptimeMillis() - talkStart) / 1000
+            val left = s.talkMinutes * 60L - sec // countdown only
+            val over = s.talkMinutes > 0 && left < 0
+            val shown = when { s.talkMinutes == 0 -> sec; over -> -left; else -> left }
+            val t = (if (over) "+" else "") + mmss(shown)
+            if (s.talkMinutes > 0) {
+                if (talkAlerts < 1 && left <= 120) { talkAlerts = 1; buzz(longArrayOf(0, 600)) }            // 2 minutes left
+                if (talkAlerts < 2 && left <= 0) { talkAlerts = 2; buzz(longArrayOf(0, 400, 200, 400, 200, 400)) } // time up
+            }
+            if (t != s.timer || over != s.overtime) { s = s.copy(timer = t, overtime = over); if (s.screen == Screen.REMOTE) ui.render(s) }
+            handler.postDelayed(this, 250)
+        }
+    }
+
+    private fun mmss(sec: Long) = String.format(java.util.Locale.US, "%02d:%02d", sec / 60, sec % 60)
+
+    /** Timer alerts vibrate even with click haptics off: they are the feature, not feedback. */
+    @Suppress("DEPRECATION")
+    private fun buzz(pattern: LongArray) {
+        getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+    }
+
+    private var pausedAt = 0L // uptime ms the timer was paused, 0 = running or stopped
+
+    override fun timerTap() {
+        val now = SystemClock.uptimeMillis()
+        when {
+            talkStart == 0L -> { talkStart = now; talkAlerts = 0 }                    // start
+            pausedAt == 0L -> { pausedAt = now; handler.removeCallbacks(talkTick) } // pause
+            else -> { talkStart += now - pausedAt; pausedAt = 0L }                  // resume: skip the paused time
+        }
+        s = s.copy(timerPaused = pausedAt != 0L); refresh()
+        if (pausedAt == 0L) { handler.removeCallbacks(talkTick); handler.post(talkTick) }
+    }
+
+    override fun timerStop() {
+        talkStart = 0L; pausedAt = 0L; talkAlerts = 0
+        handler.removeCallbacks(talkTick)
+        s = s.copy(timer = "", overtime = false, timerPaused = false); refresh()
+        ui.confirm()
+    }
+
+    override fun setTalkMinutes(m: Int) {
+        prefs.edit().putInt("talkMinutes", m).apply()
+        talkStart = 0L; pausedAt = 0L; talkAlerts = 0; handler.removeCallbacks(talkTick) // a new length starts fresh
+        s = s.copy(talkMinutes = m, timer = "", overtime = false, timerPaused = false); refresh()
+    }
+
+    override fun slide(cmd: String) {
+        when (cmd) {
+            "next" -> { key("→"); if (talkStart == 0L) timerTap() } // the first Next starts a stopped timer (not a paused one)
+            "prev" -> key("←")
+            "black" -> Hid.keyFor('b')?.let { (m, k) -> sendKeys(m, k) } // PowerPoint, Keynote, Slides: black screen
+        }
+        ui.tick()
+    }
+
+    private var pointing = false
+    override fun point(down: Boolean) {
+        if (pointing == down) return
+        pointing = down
+        if (down) air.reset()
+        updateSensors()
+        s = s.copy(pointing = down); refresh()
+    }
+
+    override fun setKeepAwake(v: Boolean) { prefs.edit().putBoolean("keepAwake", v).apply(); s = s.copy(keepAwake = v); refresh() }
+
+    // Editing shortcuts: the same letter everywhere, with ⌘ on macOS and Ctrl on Windows / Linux.
+    override fun shortcut(name: String) {
+        val letter = SHORTCUT_LETTERS[name] ?: return
+        val cmd = if (s.os == "macOS") Hid.GUI else Hid.CTRL
+        Hid.keyFor(letter)?.let { (_, key) -> sendKeys(cmd or takeMods(), key) }
+        ui.tick()
+    }
 
     override fun airTouch(e: MotionEvent) {
         if (s.screen != Screen.AIR) return
@@ -424,8 +602,8 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     // ×1.25 per step, remembered across launches.
     override fun speed(which: String, dir: Int) {
         val f = 1.25.pow(dir)
-        if (which == "air") { air.gain = (air.gain * f).coerceIn(150.0, AIR_MAX); prefs.edit().putFloat("airGainV2", air.gain.toFloat()).apply() }
-        else { trackpad.gain = (trackpad.gain * f).coerceIn(0.4, 12.0); prefs.edit().putFloat("padGainV2", trackpad.gain.toFloat()).apply() }
+        if (which == "air") { air.gain = (air.gain * f).coerceIn(150.0, AIR_MAX); save { putFloat(it("airGainV2"), air.gain.toFloat()) } }
+        else { trackpad.gain = (trackpad.gain * f).coerceIn(0.4, 12.0); save { putFloat(it("padGainV2"), trackpad.gain.toFloat()) } }
         refresh()
     }
 
@@ -434,6 +612,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
             "pad" -> { inUse = Screen.PAD; prefs.edit().putString("mode", "pad").apply(); go(Screen.PAD) }
             "air" -> if (gyro != null) { inUse = Screen.AIR; prefs.edit().putString("mode", "air").apply(); go(Screen.AIR) }
             "keys" -> go(Screen.KEYS)
+            "remote" -> go(Screen.REMOTE)
         }
     }
 
@@ -553,7 +732,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     // ---- Air mode sensors: only while connected, on the Air screen, and visible ----
 
     private fun updateSensors() {
-        val want = host != null && s.screen == Screen.AIR && resumed
+        val want = host != null && resumed && (s.screen == Screen.AIR || (s.screen == Screen.REMOTE && pointing))
         if (want == sensing) return
         sensing = want
         if (want) {
@@ -575,7 +754,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         val dt = (event.timestamp - last) * 1e-9
         if (dt > 0.1) { air.reset(); return }
         val (dx, dy) = air.step(v[0], v[1], v[2], dt, event.timestamp)
-        if (s.clutch && !airTaps.thumbDown) return // Hold to move: re-aim freely while the thumb is up
+        if (s.screen == Screen.AIR && s.clutch && !airTaps.thumbDown) return // Hold to move: re-aim freely while the thumb is up
         if (dx != 0 || dy != 0) send(buttons, dx, dy)
     }
 
@@ -628,6 +807,9 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         val IN_USE = setOf(Screen.PAD, Screen.AIR, Screen.KEYS)
         val VOLUME_KEYS = mapOf(KeyEvent.KEYCODE_VOLUME_UP to Hid.VOL_UP, KeyEvent.KEYCODE_VOLUME_DOWN to Hid.VOL_DOWN)
         const val REGISTER_RETRIES = 3
+        const val TYPE_GAP_MS = 12L   // per character when typing the clipboard: ~80 chars/s, well inside the HID link
+        const val CLIP_MAX = 5000     // longest clipboard text typed in one go
+        val SHORTCUT_LETTERS = mapOf("undo" to 'z', "cut" to 'x', "copy" to 'c', "paste" to 'v', "all" to 'a', "find" to 'f')
         const val REQ_PERMS = 1
         const val REQ_NOTIF = 2
         const val REQ_DISCOVER = 3

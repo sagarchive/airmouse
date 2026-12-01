@@ -127,11 +127,11 @@ class Kit(val ctx: Context, val p: Palette) {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun primaryButton(text: String, iconRes: Int = 0, onClick: () -> Unit): View = box(false, Gravity.CENTER).apply {
-        minimumHeight = dp(64)
+    fun primaryButton(text: String, iconRes: Int = 0, compact: Boolean = false, onClick: () -> Unit): View = box(false, Gravity.CENTER).apply {
+        minimumHeight = dp(if (compact) 56 else 64) // compact = same size as secondaryButton, for stacked pairs
         setPadding(dp(20), 0, dp(20), 0)
         background = states(p.acc, p.accP)
-        add(label(text, 20f, 800, p.onAcc), w = WRAP)
+        add(label(text, if (compact) 16f else 20f, 800, p.onAcc), w = WRAP)
         if (iconRes != 0) add(icon(iconRes, p.onAcc), w = 20, h = 20, ms = 12)
         setOnClickListener { onClick() }
     }
@@ -210,7 +210,7 @@ class Kit(val ctx: Context, val p: Palette) {
                 addView(icon(res),FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
                 setOnClickListener { onStep(dir) }
             }
-            row.add(b, w = 56, h = 56, ms = 12)
+            row.add(b, w = 52, h = 52, ms = 12) // = segmented control's outer height (48 + 2×2dp border)
         }
         return row to { value.text = it }
     }

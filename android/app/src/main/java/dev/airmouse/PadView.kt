@@ -75,16 +75,23 @@ class PadView(ctx: Context, private val actions: UiActions) : View(ctx) {
         if (retry) {
             paint.color = (palette.bg and 0x00FFFFFF) or (158 shl 24) // 62% of bg
             c.drawRect(border, border, w - border, h - border, paint)
-            text(c, "Paused while reconnecting.", 14f, Typeface.SANS_SERIF, palette.ink, border + 16 * d, h - border - 16 * d)
+            // Centred on the pad, where the eye already is: what happened, then that it fixes itself.
+            text(c, "Reconnecting…", 20f, Typeface.SANS_SERIF, palette.ink, w / 2, h / 2 - 2 * d, Paint.Align.CENTER, 800)
+            text(c, "Paused until the computer is back · retrying every 3 s", 13f, Typeface.SANS_SERIF, palette.mut, w / 2, h / 2 + 24 * d, Paint.Align.CENTER)
         }
         debugText?.let { text(c, it, 12f, Typeface.MONOSPACE, palette.mut, border + 12 * d, h - border - 10 * d) }
     }
 
-    private fun text(c: Canvas, s: String, sp: Float, family: Typeface, color: Int, x: Float, bottom: Float) {
-        paint.typeface = Typeface.create(family, 600, false)
+    private fun text(
+        c: Canvas, s: String, sp: Float, family: Typeface, color: Int, x: Float, bottom: Float,
+        align: Paint.Align = Paint.Align.LEFT, weight: Int = 600,
+    ) {
+        paint.typeface = Typeface.create(family, weight, false)
         paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
         paint.color = color
+        paint.textAlign = align
         c.drawText(s, x, bottom - paint.descent(), paint)
+        paint.textAlign = Paint.Align.LEFT
     }
 }
 

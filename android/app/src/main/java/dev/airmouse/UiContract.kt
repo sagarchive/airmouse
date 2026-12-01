@@ -7,7 +7,10 @@ import android.view.MotionEvent
  * Design source: docs/design/AirMouseScreen.dc.html + modernist-tokens.css.
  * MainActivity owns all state and Bluetooth; Ui only draws [UiState] and reports [UiActions].
  */
-enum class Screen { ONBOARD, PERM, BT_OFF, UNSUPPORTED, PAIR, COMPUTERS, PAD, AIR, KEYS, SETTINGS, HELP }
+/** Top-row button groups, in row order. Volume and brightness are − / + pairs. */
+val MEDIA_GROUPS_ALL = linkedSetOf("prev", "play", "next", "mute", "vol", "bright")
+
+enum class Screen { ONBOARD, PERM, BT_OFF, UNSUPPORTED, PAIR, COMPUTERS, PAD, AIR, KEYS, REMOTE, SETTINGS, HELP }
 
 data class Computer(
     val address: String,
@@ -32,6 +35,22 @@ data class UiState(
     val haptics: Boolean = true,
     val debug: Boolean = false,         // finger count + last gesture overlay on the pad
     val clutch: Boolean = false,        // Air mode: pointer moves only while a thumb rests on the air panel
+    val strip: String = "right",        // scroll strip on Trackpad + Air: "right" | "left" | "tap" (top-bar button shows it) | "off"
+    val stripOpen: Boolean = false,     // "tap" mode: strip currently shown
+    val shortcuts: Boolean = true,      // Keyboard tab: undo / cut / copy / paste / select all / find row
+    val keepAwake: Boolean = true,      // keep the phone screen on while a computer is connected
+    val mediaKeys: Set<String> = MEDIA_GROUPS_ALL, // top-row buttons shown: "prev" "play" "next" "mute" "vol" "bright"
+    // Settings switches for the optional features (MainActivity.FLAGS holds the defaults)
+    val clipButton: Boolean = true,     // Keyboard tab: type the phone's clipboard
+    val remoteTab: Boolean = true,      // Remote tab: slides clicker + media remote
+    val perComputer: Boolean = true,    // speeds, scroll, strip and top row remembered per computer
+    val bgReconnect: Boolean = true,    // keep retrying in the background after the computer drops
+    val remoteMode: String = "slides",  // Remote tab: "slides" | "media"
+    val timer: String = "",             // Remote slides: talk time shown ("12:34", "+00:42" overtime), "" = not started
+    val talkMinutes: Int = 0,           // talk timer length: 0 = count up, else countdown minutes
+    val overtime: Boolean = false,      // countdown passed zero
+    val timerPaused: Boolean = false,   // talk timer paused (tap resumes)
+    val pointing: Boolean = false,      // Remote slides: Point held, gyro moves the pointer
     val debugText: String = "",         // e.g. "3 fingers · last SWIPE_UP"
     val heldMods: Set<String> = emptySet(), // sticky modifiers: "shift", "ctrl", "alt", "meta"
 )
@@ -45,12 +64,26 @@ interface UiActions {
     fun setHaptics(v: Boolean)
     fun setDebug(v: Boolean)
     fun setClutch(v: Boolean)
+    fun setStrip(mode: String)         // "right" | "left" | "tap" | "off"
+    fun toggleStrip()                  // "tap" mode: show / hide the strip
+    fun setShortcuts(v: Boolean)
+    fun setKeepAwake(v: Boolean)
+    fun toggleMediaKey(group: String)  // show / hide a top-row button group
+    fun setFlag(key: String, v: Boolean) // "clipButton" | "remoteTab" | "perComputer" | "bgReconnect"
+    fun typeClipboard()                // type the phone's clipboard on the computer (US layout characters)
+    fun setRemoteMode(mode: String)    // "slides" | "media"
+    fun slide(cmd: String)             // "next" | "prev" | "black"; next also starts the talk timer
+    fun timerTap()                     // talk timer: start, pause, resume
+    fun timerStop()                    // talk timer: stop and reset (hold)
+    fun setTalkMinutes(m: Int)         // 0 = count up, else countdown length
+    fun point(down: Boolean)           // Remote slides: hold to move the pointer with the gyro
+    fun shortcut(name: String)         // "undo" "cut" "copy" "paste" "all" "find": ⌘ on macOS, Ctrl elsewhere
     fun airTouch(e: MotionEvent)       // every touch on the air panel: taps click, hold drags, thumb = clutch
     fun speed(which: String, dir: Int) // which = "air" | "pad", dir = -1 | +1
     fun tool(which: String)            // tab row: "pad" | "air" | "keys"
     fun padTouch(e: MotionEvent)       // every touch event on the trackpad surface, untouched
     fun button(bit: Int, down: Boolean) // click bar: Hid.LEFT / Hid.RIGHT, press and release
-    fun wheel(dyPx: Float)             // air-mode scroll strip drag, px since last call (down = positive)
+    fun wheel(dyPx: Float)             // scroll strip drag, px since last call (down = positive)
     fun media(usage: Int)              // consumer key (Hid.PLAY_PAUSE, Hid.VOL_UP, Hid.BRIGHT_UP, …): press and release
     fun key(name: String)              // "esc" "tab" "←" "↑" "↓" "→" "⌫" "⏎"
     fun mod(name: String)              // toggle a sticky modifier

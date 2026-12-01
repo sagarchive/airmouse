@@ -1,0 +1,5 @@
+<!-- Point: the AirMouse cursor arrow, filled, same shape as the logo's. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M6 3v15.2l3.7-3.5 2.5 5.3 2.4-1.1-2.5-5.2h4.9z" android:fillColor="#FF000000" />
+</vector>

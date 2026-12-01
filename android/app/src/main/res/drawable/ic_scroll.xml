@@ -1,0 +1,13 @@
+<!-- Scroll strip toggle: up and down chevrons around a short bar, same stroke as the other icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M8 7l4-4 4 4M8 17l4 4 4-4M12 9v6"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

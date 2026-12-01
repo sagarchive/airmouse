@@ -34,6 +34,9 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
     private var builtScreen: Screen? = null
     private var builtDark = false
     private var builtOrientation = 0
+    private var builtStrip = ""
+    private var builtMedia: Set<String> = emptySet()
+    private var builtRemoteTab = true
     private var binders: List<(UiState) -> Unit> = emptyList()
 
     private var sent = "" // text the computer has already received from the field
@@ -43,7 +46,9 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
     private val keys = object : UiActions by actions {
         override fun key(name: String) {
             when (name) {
-                "⌫" -> {
+                // Caret at the start of the field (or the field empty): the character to delete is on the
+                // computer only, so send Backspace straight through; the field's text after the caret is unchanged.
+                "⌫" -> if (at == 0) actions.key(name) else {
                     field.setSelection(at)
                     field.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
                     field.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
@@ -68,7 +73,9 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
 
     fun render(s: UiState) {
         val orientation = activity.resources.configuration.orientation
-        val rebuild = s.screen != builtScreen || s.dark != builtDark || orientation != builtOrientation
+        // Strip and top-row options only change the in-use screens; rebuilding Settings would lose its scroll position.
+        val layoutChanged = (s.strip != builtStrip || s.mediaKeys != builtMedia || s.remoteTab != builtRemoteTab) && s.screen in IN_USE_SCREENS
+        val rebuild = s.screen != builtScreen || s.dark != builtDark || orientation != builtOrientation || layoutChanged
         builtOrientation = orientation
         last = s
         if (rebuild) rebuild(s)
@@ -109,7 +116,7 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
         card.add(kit.label("Close AirMouse?", 22f, 800).apply { gravity = android.view.Gravity.CENTER }, w = MATCH)
         val msg = if (connected) "Minimise keeps your computer connected.\nClose disconnects it." else "Minimise keeps AirMouse ready in the background."
         card.add(kit.label(msg, 14f, 400, kit.p.mut, lh = 1.4f).apply { gravity = android.view.Gravity.CENTER }, w = MATCH, mt = 10)
-        card.add(kit.primaryButton("Minimise") { dialog.dismiss(); onMinimise() }, w = MATCH, mt = 24)
+        card.add(kit.primaryButton("Minimise", compact = true) { dialog.dismiss(); onMinimise() }, w = MATCH, mt = 24)
         card.add(kit.secondaryButton("Close AirMouse") { dialog.dismiss(); onClose() }, w = MATCH, mt = 12)
         card.add(kit.textButton("Cancel", 16f, 16) { dialog.dismiss() }, w = MATCH, h = 48, mt = 4)
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
@@ -130,7 +137,8 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
         val kit = Kit(activity, if (s.dark) DARK else LIGHT)
         pad.palette = kit.p
         styleField(kit)
-        val builder = Builder(kit, keys, pad, field)
+        val builder = Builder(kit, keys, pad, field).also { it.strip = s.strip; it.media = s.mediaKeys; it.remoteTab = s.remoteTab }
+        builtStrip = s.strip; builtMedia = s.mediaKeys; builtRemoteTab = s.remoteTab
         var content = builder.build(s.screen) // detaches pad and field from the old tree
         // Fixed-layout screens scroll on short or old phones instead of clipping their buttons.
         if (s.screen in SCROLLABLE) content = android.widget.ScrollView(activity).apply {
@@ -156,7 +164,11 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
 
     private fun initField() {
         field.apply {
-            hint = "Type to computer · US layout"
+            hint = "Type on your computer"
+            maxLines = 1
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = android.view.Gravity.CENTER_VERTICAL
             contentDescription = "Text sent to computer"
             // Plain text: a password type makes Samsung's keyboard add a "Passwords" bar. If the keyboard
             // still autocorrects, planEdit sends the correction too, so the computer matches the field.
@@ -166,9 +178,9 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
             // Only characters the computer can receive (US layout) may enter the field, so field == computer text.
             filters = arrayOf(android.text.InputFilter { src, start, end, _, _, _ ->
                 val kept = src.subSequence(start, end).filter { Hid.keyFor(it) != null }
-                if (kept.length == end - start) null else kept
+                if (kept.length == end - start) null else kept.also { notSent(src.subSequence(start, end).first { Hid.keyFor(it) == null }) }
             })
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -184,6 +196,16 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
             }
             setOnEditorActionListener { _, _, _ -> actions.key("⏎"); clearField(); true }
         }
+    }
+
+    private var notSentAt = 0L
+
+    /** Says why a character didn't appear, at most every 3 s, instead of a permanent "US layout" in the hint. */
+    private fun notSent(c: Char) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - notSentAt < 3000) return
+        notSentAt = now
+        android.widget.Toast.makeText(activity, "\"$c\" isn't on a US keyboard, so it can't be sent", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun styleField(kit: Kit) = field.apply {
@@ -264,3 +286,4 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
 }
 
 private const val MAX_TEXT = 80
+private val IN_USE_SCREENS = setOf(Screen.PAD, Screen.AIR, Screen.KEYS, Screen.REMOTE)
