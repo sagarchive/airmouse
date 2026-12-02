@@ -35,7 +35,7 @@ data class UiState(
     val haptics: Boolean = true,
     val debug: Boolean = false,         // finger count + last gesture overlay on the pad
     val clutch: Boolean = false,        // Air mode: pointer moves only while a thumb rests on the air panel
-    val strip: String = "right",        // scroll strip on Trackpad + Air: "right" | "left" | "tap" (top-bar button shows it) | "off"
+    val strip: String = "tap",          // scroll strip on Trackpad + Air: "right" | "left" | "tap" (wheel button between Left and Right shows it) | "off"
     val stripOpen: Boolean = false,     // "tap" mode: strip currently shown
     val shortcuts: Boolean = true,      // Keyboard tab: undo / cut / copy / paste / select all / find row
     val keepAwake: Boolean = true,      // keep the phone screen on while a computer is connected
@@ -44,7 +44,8 @@ data class UiState(
     val clipButton: Boolean = true,     // Keyboard tab: type the phone's clipboard
     val remoteTab: Boolean = true,      // Remote tab: slides clicker + media remote
     val perComputer: Boolean = true,    // speeds, scroll, strip and top row remembered per computer
-    val bgReconnect: Boolean = true,    // keep retrying in the background after the computer drops
+    val bgReconnect: Boolean = true,
+    val fullScreen: Boolean = true,     // Trackpad + Air hide the system bars, so edge swipes stay on the pad    // keep retrying in the background after the computer drops
     val remoteMode: String = "slides",  // Remote tab: "slides" | "media"
     val timer: String = "",             // Remote slides: talk time shown ("12:34", "+00:42" overtime), "" = not started
     val talkMinutes: Int = 0,           // talk timer length: 0 = count up, else countdown minutes
@@ -69,7 +70,7 @@ interface UiActions {
     fun setShortcuts(v: Boolean)
     fun setKeepAwake(v: Boolean)
     fun toggleMediaKey(group: String)  // show / hide a top-row button group
-    fun setFlag(key: String, v: Boolean) // "clipButton" | "remoteTab" | "perComputer" | "bgReconnect"
+    fun setFlag(key: String, v: Boolean) // "clipButton" | "remoteTab" | "perComputer" | "bgReconnect" | "fullScreen"
     fun typeClipboard()                // type the phone's clipboard on the computer (US layout characters)
     fun setRemoteMode(mode: String)    // "slides" | "media"
     fun slide(cmd: String)             // "next" | "prev" | "black"; next also starts the talk timer

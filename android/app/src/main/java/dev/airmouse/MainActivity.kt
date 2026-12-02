@@ -110,6 +110,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
             remoteTab = prefs.getBoolean("remoteTab", true),
             perComputer = prefs.getBoolean("perComputer", true),
             bgReconnect = prefs.getBoolean("bgReconnect", true),
+            fullScreen = prefs.getBoolean("fullScreen", true),
             remoteMode = prefs.getString("remoteMode", "slides") ?: "slides",
             talkMinutes = prefs.getInt("talkMinutes", 0),
         )
@@ -444,7 +445,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         trackpad.gain = prefs.getFloat(k("padGainV2"), PAD_DEFAULT.toFloat()).toDouble()
         s = s.copy(
             natural = prefs.getBoolean(k("natural"), true),
-            strip = prefs.getString(k("strip"), "right") ?: "right",
+            strip = prefs.getString(k("strip"), "tap") ?: "tap",
             mediaKeys = prefs.getStringSet(k("media"), null)?.toSet() ?: MEDIA_GROUPS_ALL,
         )
     }
@@ -456,6 +457,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
             "remoteTab" -> s.copy(remoteTab = v)
             "perComputer" -> s.copy(perComputer = v)
             "bgReconnect" -> s.copy(bgReconnect = v)
+            "fullScreen" -> s.copy(fullScreen = v)
             else -> return
         }
         if (key == "perComputer") loadProfile()

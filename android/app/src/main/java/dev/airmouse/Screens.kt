@@ -155,7 +155,7 @@ class Builder(
     private val field: EditText,
 ) {
     val binders = mutableListOf<(UiState) -> Unit>()
-    var strip = "right" // scroll strip placement, set before build (Ui rebuilds when it changes)
+    var strip = "tap" // scroll strip placement, set before build (Ui rebuilds when it changes)
     var media: Set<String> = MEDIA_GROUPS_ALL // top-row groups shown, set before build
     var remoteTab = true // show the Remote tab, set before build
     private val p = k.p
@@ -800,6 +800,7 @@ class Builder(
         list.toggleRow("Remote tab", "Slides clicker and media remote", onToggle = { a.setFlag("remoteTab", it) }) { it.remoteTab }
         list.toggleRow("Settings per computer", "Speeds, scroll and top row remembered for each computer", onToggle = { a.setFlag("perComputer", it) }) { it.perComputer }
         list.toggleRow("Reconnect in background", "Keeps trying every 10 s after the computer sleeps or walks away", onToggle = { a.setFlag("bgReconnect", it) }) { it.bgReconnect }
+        list.toggleRow("Full screen trackpad", "Trackpad and Air hide the navigation bar so edge swipes stay on the pad", onToggle = { a.setFlag("fullScreen", it) }) { it.fullScreen }
         list.toggleRow("Hold to move", "Air mode: pointer moves only while your thumb rests on the panel", onToggle = a::setClutch) { it.clutch }
         list.toggleRow("Show touch debug", "Finger count and last gesture on the pad", onToggle = a::setDebug) { it.debug }
 

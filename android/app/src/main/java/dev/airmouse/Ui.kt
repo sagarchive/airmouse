@@ -274,7 +274,7 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
     @Suppress("DEPRECATION")
     private fun applySystemBars() {
         val window = activity.window
-        immersive(last.screen == Screen.PAD || last.screen == Screen.AIR)
+        immersive(last.fullScreen && (last.screen == Screen.PAD || last.screen == Screen.AIR))
         val bg = (if (last.dark) DARK else LIGHT).bg
         window.statusBarColor = bg
         window.navigationBarColor = bg
