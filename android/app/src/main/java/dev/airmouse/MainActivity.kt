@@ -110,7 +110,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
             remoteTab = prefs.getBoolean("remoteTab", true),
             perComputer = prefs.getBoolean("perComputer", true),
             bgReconnect = prefs.getBoolean("bgReconnect", true),
-            fullScreen = prefs.getBoolean("fullScreen", true),
+            fullScreen = prefs.getBoolean("fullScreen", false),
             remoteMode = prefs.getString("remoteMode", "slides") ?: "slides",
             talkMinutes = prefs.getInt("talkMinutes", 0),
         )

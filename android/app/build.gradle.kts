@@ -6,7 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val APP_VERSION = "1.0.6"
+val APP_VERSION = "1.0.7"
 base.archivesName = "AirMouse-$APP_VERSION" // APK: AirMouse-1.0.3-release.apk, not app-release.apk
 
 android {
@@ -17,7 +17,7 @@ android {
         applicationId = "dev.airmouse"
         minSdk = 28
         targetSdk = 36
-        versionCode = 7
+        versionCode = 8
         versionName = APP_VERSION
     }
 

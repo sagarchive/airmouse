@@ -800,7 +800,7 @@ class Builder(
         list.toggleRow("Remote tab", "Slides clicker and media remote", onToggle = { a.setFlag("remoteTab", it) }) { it.remoteTab }
         list.toggleRow("Settings per computer", "Speeds, scroll and top row remembered for each computer", onToggle = { a.setFlag("perComputer", it) }) { it.perComputer }
         list.toggleRow("Reconnect in background", "Keeps trying every 10 s after the computer sleeps or walks away", onToggle = { a.setFlag("bgReconnect", it) }) { it.bgReconnect }
-        list.toggleRow("Full screen trackpad", "Trackpad and Air hide the navigation bar so edge swipes stay on the pad", onToggle = { a.setFlag("fullScreen", it) }) { it.fullScreen }
+        list.toggleRow("Full screen trackpad", "Hides the navigation bar on Trackpad and Air. Swiping up for Home then needs two swipes", onToggle = { a.setFlag("fullScreen", it) }) { it.fullScreen }
         list.toggleRow("Hold to move", "Air mode: pointer moves only while your thumb rests on the panel", onToggle = a::setClutch) { it.clutch }
         list.toggleRow("Show touch debug", "Finger count and last gesture on the pad", onToggle = a::setDebug) { it.debug }
 

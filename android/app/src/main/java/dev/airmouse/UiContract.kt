@@ -44,8 +44,8 @@ data class UiState(
     val clipButton: Boolean = true,     // Keyboard tab: type the phone's clipboard
     val remoteTab: Boolean = true,      // Remote tab: slides clicker + media remote
     val perComputer: Boolean = true,    // speeds, scroll, strip and top row remembered per computer
-    val bgReconnect: Boolean = true,
-    val fullScreen: Boolean = true,     // Trackpad + Air hide the system bars, so edge swipes stay on the pad    // keep retrying in the background after the computer drops
+    val bgReconnect: Boolean = true,    // keep retrying in the background after the computer drops
+    val fullScreen: Boolean = false,    // Trackpad + Air hide the system bars. Off: the home swipe stays the phone's, never a click
     val remoteMode: String = "slides",  // Remote tab: "slides" | "media"
     val timer: String = "",             // Remote slides: talk time shown ("12:34", "+00:42" overtime), "" = not started
     val talkMinutes: Int = 0,           // talk timer length: 0 = count up, else countdown minutes
