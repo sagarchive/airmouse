@@ -8,6 +8,8 @@ import android.view.MotionEvent
  * MainActivity owns all state and Bluetooth; Ui only draws [UiState] and reports [UiActions].
  */
 /** Top-row button groups, in row order. Volume and brightness are − / + pairs. */
+/** Computer keyboard layouts AirMouse can type for (Settings > Computer keyboard layout). */
+val LAYOUT_NAMES = linkedMapOf("us" to "US", "uk" to "UK", "de" to "German")
 val MEDIA_GROUPS_ALL = linkedSetOf("prev", "play", "next", "mute", "vol", "bright")
 
 enum class Screen { ONBOARD, PERM, BT_OFF, UNSUPPORTED, PAIR, COMPUTERS, PAD, AIR, KEYS, REMOTE, SETTINGS, HELP }
@@ -29,8 +31,8 @@ data class UiState(
     val computers: List<Computer> = emptyList(),
     val phoneName: String = "",         // this phone's Bluetooth name, shown on PAIR
     val discoverableLeft: Int = 0,      // seconds of discoverability left, PAIR countdown "1:54"
-    val airPct: Int = 100,
-    val padPct: Int = 100,
+    val airPct: Int = 50,
+    val padPct: Int = 50,
     val natural: Boolean = true,        // scroll direction
     val haptics: Boolean = true,
     val debug: Boolean = false,         // finger count + last gesture overlay on the pad
@@ -45,6 +47,13 @@ data class UiState(
     val remoteTab: Boolean = true,      // Remote tab: slides clicker + media remote
     val perComputer: Boolean = true,    // speeds, scroll, strip and top row remembered per computer
     val bgReconnect: Boolean = true,    // keep retrying in the background after the computer drops
+    val tapClick: Boolean = true,       // trackpad taps click
+    val leftHanded: Boolean = false,    // LEFT / RIGHT buttons and the scroll strip mirrored
+    val scrollSpeed: String = "normal", // "slow" | "normal" | "fast", per computer
+    val haptic: String = "light",       // "off" | "light" | "strong"; haptics = haptic != "off"
+    val startScreen: String = "last",   // "last" | "pad" | "air" | "keys" | "remote"
+    val layout: String = "us",          // computer's keyboard layout: "us" | "uk" | "de", per computer
+    val theme: String = "system",       // "system" | "light" | "dark"
     val fullScreen: Boolean = false,    // Trackpad + Air hide the system bars. Off: the home swipe stays the phone's, never a click
     val remoteMode: String = "slides",  // Remote tab: "slides" | "media"
     val timer: String = "",             // Remote slides: talk time shown ("12:34", "+00:42" overtime), "" = not started
@@ -70,7 +79,8 @@ interface UiActions {
     fun setShortcuts(v: Boolean)
     fun setKeepAwake(v: Boolean)
     fun toggleMediaKey(group: String)  // show / hide a top-row button group
-    fun setFlag(key: String, v: Boolean) // "clipButton" | "remoteTab" | "perComputer" | "bgReconnect" | "fullScreen"
+    fun setFlag(key: String, v: Boolean) // "clipButton" | "remoteTab" | "perComputer" | "bgReconnect" | "fullScreen" | "tapClick" | "leftHanded"
+    fun setOption(key: String, value: String) // "scrollSpeed" | "haptic" | "startScreen" | "layout" | "theme"
     fun typeClipboard()                // type the phone's clipboard on the computer (US layout characters)
     fun setRemoteMode(mode: String)    // "slides" | "media"
     fun slide(cmd: String)             // "next" | "prev" | "black"; next also starts the talk timer
@@ -80,7 +90,7 @@ interface UiActions {
     fun point(down: Boolean)           // Remote slides: hold to move the pointer with the gyro
     fun shortcut(name: String)         // "undo" "cut" "copy" "paste" "all" "find": ⌘ on macOS, Ctrl elsewhere
     fun airTouch(e: MotionEvent)       // every touch on the air panel: taps click, hold drags, thumb = clutch
-    fun speed(which: String, dir: Int) // which = "air" | "pad", dir = -1 | +1
+    fun setSpeed(which: String, pct: Int) // which = "air" | "pad", pct 0..100 (50 = default)
     fun tool(which: String)            // tab row: "pad" | "air" | "keys"
     fun padTouch(e: MotionEvent)       // every touch event on the trackpad surface, untouched
     fun button(bit: Int, down: Boolean) // click bar: Hid.LEFT / Hid.RIGHT, press and release

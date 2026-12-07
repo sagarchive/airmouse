@@ -39,7 +39,8 @@ private val MEDIA_PICKER = listOf(
 private const val COAST_START = 0.4f // dp/ms: a release faster than this keeps scrolling
 private const val COAST_STOP = 0.03f  // dp/ms: momentum ends below this
 
-private val LEGEND = listOf("Tap" to "click", "Hold" to "drag", "Two-finger tap" to "right click", "Side strip" to "scroll")
+private val PAD_HINTS = listOf("Tap · click", "Two fingers · scroll", "Two-finger tap · right click", "Three-finger swipe · switch desktops")
+private val PAD_HINTS_NO_TAP = listOf("Tap to click is off · use Left and Right", "Two fingers · scroll", "Three-finger swipe · switch desktops")
 private val SLIDES_LEGEND = listOf(
     "Point" to "hold and tilt to move the pointer",
     "Black" to "blanks the slide, press again to return",
@@ -49,10 +50,20 @@ private val MEDIA_LEGEND = listOf(
     "Back · Forward" to "seek in most video players, hold to seek fast",
     "Volume buttons" to "computer volume",
 )
-private val STRIP_MODES = listOf("right", "left", "tap", "off")
+private const val DIVIDER = "divider"
+private val STRIP_MODES = listOf("tap", "left", "right", "off") // default first, then screen order
 private val TALK_MINUTES = listOf(0, 5, 10, 15, 20, 30)
-private val TALK_LABELS = listOf("Up", "5", "10", "15", "20", "30")
-private val STRIP_LABELS = listOf("Right", "Left", "On tap", "Off")
+private val TALK_LABELS = listOf("Count up", "5 min", "10 min", "15 min", "20 min", "30 min")
+private val STRIP_LABELS = listOf("On tap", "Left", "Right", "Off")
+private val SCROLL_SPEEDS = listOf("slow", "normal", "fast")
+private val SCROLL_SPEED_LABELS = listOf("Slow", "Normal", "Fast")
+private val HAPTICS = listOf("off", "light", "strong")
+private val HAPTIC_LABELS = listOf("Off", "Light", "Strong")
+private val START_SCREENS = listOf("last", "pad", "air", "keys", "remote")
+private val START_LABELS = listOf("Last used", "Trackpad", "Air mouse", "Keyboard", "Remote")
+private val LAYOUTS = listOf("us", "uk", "de")
+private val THEMES = listOf("system", "light", "dark")
+private val THEME_LABELS = listOf("System", "Light", "Dark")
 
 val HELP_SHORTCUTS: Map<String, List<String>> = mapOf(
     "macOS" to listOf("Next Space", "Previous Space", "Mission Control", "App Exposé", "⌃→", "⌃←", "⌃↑", "⌃↓"),
@@ -158,6 +169,7 @@ class Builder(
     var strip = "tap" // scroll strip placement, set before build (Ui rebuilds when it changes)
     var media: Set<String> = MEDIA_GROUPS_ALL // top-row groups shown, set before build
     var remoteTab = true // show the Remote tab, set before build
+    var leftHanded = false // mirror the click buttons and the scroll strip, set before build
     private val p = k.p
 
     private fun bind(f: (UiState) -> Unit) { binders += f }
@@ -292,26 +304,33 @@ class Builder(
 
     // ---- in use: PAD, AIR, KEYS ----
 
+    private var topRow: List<View> = emptyList() // the Keys tab's media row and its rule
+
     private fun inUse(screen: Screen): View = k.box().apply {
         // Same header on every tab. On Keys the mini pad gives way to it first (weight 1); on a short
         // screen with the phone keyboard up, the header steps aside too, so every key row stays visible.
         header()
         if (screen == Screen.KEYS) {
             val head = getChildAt(0)
+            // While typing, the media row (least needed then) steps aside first so the mini pad stays usable;
+            // the header follows only if the pad is still too short. Margins on the way back stop flicker.
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                 val room = pad.height
-                val want = when {
-                    head.visibility == View.VISIBLE && room < dp(48) -> View.GONE
-                    head.visibility == View.GONE && room > dp(48 + 56 + 16) -> View.VISIBLE // margin: no flicker
+                val mediaShown = topRow.firstOrNull()?.visibility == View.VISIBLE
+                val (views, want) = when {
+                    mediaShown && room < dp(120) -> topRow to View.GONE
+                    head.visibility == View.VISIBLE && room < dp(48) -> listOf(head) to View.GONE
+                    head.visibility == View.GONE && room > dp(48 + 56 + 16) -> listOf(head) to View.VISIBLE
+                    topRow.isNotEmpty() && !mediaShown && room > dp(120 + 50 + 16) -> topRow to View.VISIBLE
                     else -> return@addOnLayoutChangeListener
                 }
-                post { head.visibility = want }
+                post { views.forEach { it.visibility = want } }
             }
         }
         tabs(screen)
         when (screen) {
             Screen.AIR -> { mediaRow(screen); airPanel(); clickBar() } // same frame as the trackpad
-            Screen.KEYS -> { mediaRow(screen); addView(pad.adopt(), LinearLayout.LayoutParams(MATCH, 0, 1f)); keyboardPanel() }
+            Screen.KEYS -> { topRow = mediaRow(screen); addView(pad.adopt(), LinearLayout.LayoutParams(MATCH, 0, 1f)); keyboardPanel() }
             Screen.REMOTE -> remotePanel() // it is the remote, so no top row
             // Full-size pad with a scroll strip on the right, edge to edge. The system bars are hidden here and
             // the pad area excludes itself from Back except mid-edge (Ui.applySystemBars, excludeEdgesButMiddle).
@@ -326,6 +345,9 @@ class Builder(
         bind { s ->
             pad.retry = s.retrying
             pad.debugText = if (s.debug) s.debugText else null
+            pad.hints = if (s.tapClick) PAD_HINTS else PAD_HINTS_NO_TAP
+            pad.contentDescription = "Trackpad. One finger moves, " +
+                (if (s.tapClick) "tap clicks, " else "tap to click is off, use the Left and Right buttons, ") + "two fingers scroll."
         }
     }
 
@@ -374,7 +396,9 @@ class Builder(
         val bar = add(k.box(), h = if (landscape) 64 else 104)
         bar.addRule(p.rule)
         val row = bar.add(k.box(false), h = 0, weight = 1f)
-        row.clickCell("LEFT", Hid.LEFT, "Left click. Hold and move on the pad to drag.")
+        val left: LinearLayout.() -> Unit = { clickCell("LEFT", Hid.LEFT, "Left click. Hold and move on the pad to drag.") }
+        val right: LinearLayout.() -> Unit = { clickCell("RIGHT", Hid.RIGHT, "Right click") }
+        (if (leftHanded) right else left)(row) // left-handed: the buttons swap sides, like a left-handed mouse
         row.addRule(p.rule)
         if (strip == "tap") {
             // One slot wide, the strip's own width; LEFT and RIGHT stay mirror images either side.
@@ -388,7 +412,7 @@ class Builder(
             }
             row.addRule(p.rule)
         }
-        row.clickCell("RIGHT", Hid.RIGHT, "Right click")
+        (if (leftHanded) left else right)(row)
     }
 
     private fun LinearLayout.clickCell(title: String, bit: Int, desc: String) {
@@ -420,8 +444,16 @@ class Builder(
         val dot = View(k.ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(p.acc) } }
         chip.add(dot, w = 6, h = 6, me = 10)
         val pct = chip.add(k.label("", 11f, 800, p.mut, em = 0.18f), w = WRAP)
-        left.add(legend(), w = WRAP, mt = 20)
-        left.contentDescription = "Air mouse panel. Tap to click, hold to drag, two-finger tap to right click."
+        val legendBox = left.add(k.box(gravity = Gravity.CENTER_HORIZONTAL), w = WRAP, mt = 20)
+        var builtClutch: Boolean? = null
+        bind { s -> // the hints say what the panel does with the current settings, not the defaults
+            if (s.clutch == builtClutch) return@bind
+            builtClutch = s.clutch
+            val lines = airLegend(s.clutch)
+            legendBox.removeAllViews()
+            legendBox.addView(legend(lines))
+            left.contentDescription = "Air mouse panel. " + lines.joinToString(". ") { (g, r) -> "$g: $r" }
+        }
         left.setOnTouchListener { _, e -> a.airTouch(e); true }
         // Full screen like the pad, strip outside the panel border; edge swipes belong to the panel except mid-edge (Back).
         val area = add(k.box(false), h = 0, weight = 1f)
@@ -431,15 +463,15 @@ class Builder(
     }
 
     /** Top row: the media / volume / brightness groups chosen in Settings, equal cells across the full width. */
-    private fun LinearLayout.mediaRow(@Suppress("UNUSED_PARAMETER") screen: Screen) {
+    private fun LinearLayout.mediaRow(@Suppress("UNUSED_PARAMETER") screen: Screen): List<View> {
         val keys = MEDIA.filter { it.group in media }
-        if (keys.isEmpty()) return
+        if (keys.isEmpty()) return emptyList()
         val row = add(k.box(false), h = 48)
         keys.forEachIndexed { i, m ->
             if (i > 0) row.addRule(p.rule)
             row.add(k.iconButton(m.icon, m.label) { a.media(m.usage) }, w = 0, h = MATCH, weight = 1f)
         }
-        addRule(p.rule)
+        return listOf(row, addRule(p.rule))
     }
 
     /** One slot: an eighth of the width (a top-row key when all 8 show). The strip and the wheel button are this wide. */
@@ -448,8 +480,21 @@ class Builder(
         return Math.round((width - (MEDIA.size - 1) * rule) / MEDIA.size.toFloat())
     }
 
+    /** Air hints for the current settings: Hold to move changes what holding does; the scroll line follows the strip. */
+    private fun airLegend(clutch: Boolean) = listOfNotNull(
+        "Tap" to "click",
+        if (clutch) "Hold" to "move the pointer" else "Hold" to "drag",
+        if (clutch) "Lift thumb" to "re-aim without moving" else null,
+        "Two-finger tap" to "right click",
+        when (strip) {
+            "left", "right" -> "Side strip" to "scroll"
+            "tap" -> "Scroll button" to "shows the scroll strip"
+            else -> null
+        },
+    )
+
     /** One gesture per line: what you do on the left, what the computer does on the right. */
-    private fun legend(lines: List<Pair<String, String>> = LEGEND): View = k.box(gravity = Gravity.CENTER_HORIZONTAL).apply {
+    private fun legend(lines: List<Pair<String, String>>): View = k.box(gravity = Gravity.CENTER_HORIZONTAL).apply {
         lines.forEach { (gesture, result) ->
             add(k.label("$gesture · $result", 11f, 600, p.mut, em = 0.06f).centered(), w = WRAP, mt = 4)
         }
@@ -457,9 +502,11 @@ class Builder(
 
     /** Main surface plus the scroll strip where Settings puts it: right, left, right on tap, or none. */
     private fun LinearLayout.withStrip(main: LinearLayout.() -> Unit) {
-        val s = if (strip == "left") add(wheelStrip(left = true), w = 48, h = MATCH) else null
+        if (strip == "off") return main()
+        val onLeft = (strip == "left") != leftHanded // left-handed mirrors the strip to the other edge
+        val s = if (onLeft) add(wheelStrip(left = true), w = 48, h = MATCH) else null
         main()
-        val strip = s ?: if (strip == "right" || strip == "tap") add(wheelStrip(left = false), w = 48, h = MATCH) else return
+        val strip = s ?: add(wheelStrip(left = false), w = 48, h = MATCH)
         if (this@Builder.strip == "tap") bind { strip.visibility = if (it.stripOpen) View.VISIBLE else View.GONE }
         // Always one slot plus its 2dp rule, however many top-row keys show, so the pad keeps its size.
         addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
@@ -522,7 +569,13 @@ class Builder(
 
     private fun LinearLayout.remotePanel() {
         val (pick, select) = k.segmented("Remote mode", listOf("Slides", "Media")) { a.setRemoteMode(if (it == 0) "slides" else "media") }
-        add(pick, ms = 16, me = 16, mt = 12, mb = 12)
+        // Edge to edge like the tab row above it: no outer border, rule-coloured dividers.
+        (pick as LinearLayout).apply {
+            background = null
+            setPadding(0, 0, 0, 0)
+            for (i in 0 until childCount) getChildAt(i).let { if (it !is TextView) it.setBackgroundColor(p.rule) }
+        }
+        add(pick)
         addRule(p.rule)
         val slides = add(k.box(), h = 0, weight = 1f)
         val media = add(k.box(), h = 0, weight = 1f)
@@ -565,7 +618,8 @@ class Builder(
         bind { s ->
             val idle = s.timer.isEmpty()
             time.put(if (idle) "%02d:00".format(s.talkMinutes) else s.timer)
-            time.setTextColor(when { idle || s.timerPaused -> p.mut; s.overtime -> p.acc; else -> p.ink }) // overtime = the accent
+            // Ready reads as ready (ink), not disabled; only a paused clock is muted. Overtime = the accent.
+            time.setTextColor(when { s.timerPaused -> p.mut; s.overtime -> p.acc; else -> p.ink })
             hint.put(when {
                 idle && s.talkMinutes > 0 -> "${s.talkMinutes} MIN COUNTDOWN · TAP TO START OR PRESS NEXT"
                 idle -> "TAP TO START · OR PRESS NEXT"
@@ -722,12 +776,55 @@ class Builder(
         return bar
     }
 
+    // Settings anatomy, the grouped list used by iOS, Pixel, Things and Telegram settings:
+    // a quiet header (32 above, 8 below, so it belongs to the band it names), one full-width surface band per
+    // section, edge to edge like the rest of the app, rows padded 24 and split by hairlines inset to the text,
+    // no lines between bands (space does that).
+    // Inside a row: title 16sp, description 14sp under it (read before you choose), then the control.
+    private val card get() = k.card
+
+    private fun LinearLayout.group(title: String?, rows: LinearLayout.() -> Unit) {
+        title?.let { add(k.label(it.uppercase(), 12f, 800, p.accInk, em = 0.12f), w = WRAP, ms = 24, mt = 32, mb = 8) }
+        val c = add(k.box().apply { setBackgroundColor(card) }, mt = if (title == null) 16 else 0)
+        c.rows()
+        if (c.childCount > 0 && c.getChildAt(c.childCount - 1).tag == DIVIDER) c.removeViewAt(c.childCount - 1)
+    }
+
+    private fun LinearLayout.cardRow(v: View) {
+        add(v)
+        add(View(context).apply { setBackgroundColor(p.rule); tag = DIVIDER }, h = 1, ms = 24)
+    }
+
+    private fun desc(text: String) = k.label(text, 14f, 400, p.mut, lh = 1.3f)
+
+    /**
+     * Compact picker (iOS / Pixel settings style): title and note on the left, the current value and a chevron on
+     * the right; tapping opens a sheet of choices. Keeps the list short; inline buttons stay only for settings
+     * people change often. Returns the setter for the selected index.
+     */
+    private fun LinearLayout.choiceRow(title: String, note: String?, labels: List<String>, onPick: (Int) -> Unit): (Int) -> Unit {
+        var sel = 0
+        val row = k.box(false, Gravity.CENTER_VERTICAL).apply {
+            minimumHeight = dp(64)
+            setPadding(dp(24), dp(16), dp(20), dp(16))
+            background = k.states(0, p.sf)
+            setOnClickListener { k.sheet(title, note, labels, sel, onPick) }
+        }
+        val text = row.add(k.box(), w = 0, weight = 1f)
+        text.add(k.label(title, 16f, 600), w = WRAP)
+        note?.let { text.add(desc(it), w = WRAP, mt = 4) }
+        val value = row.add(k.label("", 15f, 400, p.mut), w = WRAP, ms = 16)
+        row.add(k.icon(R.drawable.ic_chevron_right, p.mut), w = 20, h = 20, ms = 4)
+        cardRow(row)
+        return { i -> sel = i; value.put(labels[i]); row.contentDescription = "$title, ${labels[i]}" }
+    }
+
     private fun LinearLayout.section(title: String, control: View, note: String? = null) {
-        val s = add(k.box().apply { setPadding(dp(24), dp(16), dp(24), dp(16)) })
-        s.add(k.label(title, 12f, 800, p.mut, em = 0.12f), w = WRAP)
-        s.add(control, mt = 10)
-        note?.let { s.add(k.label(it, 13f, 400, p.mut), w = WRAP, mt = 10) }
-        addRule(p.rule)
+        val s = k.box().apply { setPadding(dp(24), dp(16), dp(24), dp(16)) }
+        s.add(k.label(title, 16f, 600), w = WRAP)
+        note?.let { s.add(desc(it), w = WRAP, mt = 4) }
+        s.add(control, mt = 12)
+        cardRow(s)
     }
 
     /** Multi-select twin of the segmented control: same border, height and selected fill, icons instead of words. */
@@ -760,7 +857,7 @@ class Builder(
         onToggle: (Boolean) -> Unit = {}, value: (UiState) -> Boolean,
     ) {
         val (row, set) = k.switch(title, sub, planned, onToggle)
-        addRow(row)
+        cardRow(row)
         bind { set(value(it)) }
     }
 
@@ -771,55 +868,80 @@ class Builder(
 
         val current = k.box(false, Gravity.CENTER_VERTICAL).apply {
             minimumHeight = dp(72)
-            setPadding(dp(24), 0, dp(8), 0)
+            setPadding(dp(24), dp(12), dp(12), dp(12))
         }
         val info = current.add(k.box(), w = 0, weight = 1f)
-        val name = info.add(k.label("", 17f, 600), w = WRAP)
-        val link = info.add(k.label("", 13f, 400, p.mut), w = WRAP)
-        current.add(k.textButton("Change", 15f, 16) { a.nav("computers") }, w = WRAP, h = 48)
-        list.addRow(current)
-
-        list.section("SHORTCUTS FOR", osPicker("Shortcuts for"), "Remembered for this computer")
-        listOf("Air speed" to "air", "Pad speed" to "pad").forEach { (title, which) ->
-            val (row, set) = k.stepper(title, "Lower $which speed", "Raise $which speed") { a.speed(which, it) }
-            list.addRow(row)
-            bind { set("${if (which == "air") it.airPct else it.padPct}%") }
-        }
+        val name = info.add(k.label("", 16f, 600), w = WRAP)
+        val link = info.add(k.label("", 14f, 400, p.mut), w = WRAP, mt = 4)
+        current.add(k.textButton("Change", 15f, 12) { a.nav("computers") }, w = WRAP, h = 48)
+        val (layout, selectLayout) = k.segmented("Keyboard layout", LAYOUTS.map { LAYOUT_NAMES.getValue(it) }) { a.setOption("layout", LAYOUTS[it]) }
         val (scroll, selectScroll) = k.segmented("Scroll direction", listOf("Natural", "Traditional")) { a.setNatural(it == 0) }
-        list.section("SCROLL DIRECTION", scroll)
-        val (stripPick, selectStrip) = k.segmented("Scroll strip", STRIP_LABELS) { a.setStrip(STRIP_MODES[it]) }
-        list.section("SCROLL STRIP", stripPick, "On tap: the button between Left and Right shows and hides it")
-        list.section("TOP ROW BUTTONS", mediaPicker(), "Tap to show or hide each button")
-        val (talk, selectTalk) = k.segmented("Talk timer", TALK_LABELS) { a.setTalkMinutes(TALK_MINUTES[it]) }
-        list.section("TALK TIMER", talk, "Remote · Slides. Countdown vibrates at 2 minutes left and at time up")
-        bind { selectTalk(TALK_MINUTES.indexOf(it.talkMinutes).coerceAtLeast(0)) }
-        list.toggleRow("Haptic on click", "A short tick on every click", onToggle = a::setHaptics) { it.haptics }
-        list.toggleRow("Shortcut keys", "Keyboard tab: undo, cut, copy, paste, select all, find", onToggle = a::setShortcuts) { it.shortcuts }
-        list.toggleRow("Keep screen on", "While a computer is connected", onToggle = a::setKeepAwake) { it.keepAwake }
-        list.toggleRow("Clipboard button", "Keyboard tab: type what you copied on the phone", onToggle = { a.setFlag("clipButton", it) }) { it.clipButton }
-        list.toggleRow("Remote tab", "Slides clicker and media remote", onToggle = { a.setFlag("remoteTab", it) }) { it.remoteTab }
-        list.toggleRow("Settings per computer", "Speeds, scroll and top row remembered for each computer", onToggle = { a.setFlag("perComputer", it) }) { it.perComputer }
-        list.toggleRow("Reconnect in background", "Keeps trying every 10 s after the computer sleeps or walks away", onToggle = { a.setFlag("bgReconnect", it) }) { it.bgReconnect }
-        list.toggleRow("Full screen trackpad", "Hides the navigation bar on Trackpad and Air. Swiping up for Home then needs two swipes", onToggle = { a.setFlag("fullScreen", it) }) { it.fullScreen }
-        list.toggleRow("Hold to move", "Air mode: pointer moves only while your thumb rests on the panel", onToggle = a::setClutch) { it.clutch }
-        list.toggleRow("Show touch debug", "Finger count and last gesture on the pad", onToggle = a::setDebug) { it.debug }
 
-        val guide = k.box(false, Gravity.CENTER_VERTICAL).apply {
-            minimumHeight = dp(64)
-            setPadding(dp(24), 0, dp(16), 0)
-            background = k.states(0, p.sf)
-            setOnClickListener { a.nav("help") }
+        // Ordered by how often people reach for them: this computer, then how the pointer and scrolling
+        // feel, then layout, then set-once preferences, then rarely touched connection and debug options.
+        list.group("This computer") {
+            cardRow(current)
+            section("Operating system", osPicker("Operating system"), "Picks the right shortcuts for gestures and keys")
+            section("Keyboard layout", layout, "Match the computer so symbols type correctly")
         }
-        guide.add(k.label("Gesture guide", 16f, 600), w = 0, weight = 1f)
-        guide.add(k.icon(R.drawable.ic_chevron_right), w = 20, h = 20)
-        list.addRow(guide)
-        list.add(k.label("AirMouse 1.0 · works offline · no account", 13f, 400, p.mut).apply { setPadding(dp(24), dp(16), dp(24), dp(16)) })
+        list.group("Pointer") {
+            listOf("Pad speed" to "pad", "Air speed" to "air").forEach { (title, which) ->
+                val (row, set) = k.slider(title) { a.setSpeed(which, it) }
+                cardRow(row)
+                bind { set(if (which == "air") it.airPct else it.padPct) }
+            }
+            toggleRow("Tap to click", "Trackpad: a tap clicks. Off: only the Left and Right buttons click", onToggle = { a.setFlag("tapClick", it) }) { it.tapClick }
+            toggleRow("Hold to move", "Air mode: the pointer moves only while your thumb rests on the panel", onToggle = a::setClutch) { it.clutch }
+        }
+        list.group("Scrolling") {
+            section("Direction", scroll)
+            val selectSpeed = choiceRow("Speed", "Two-finger scroll and the scroll strip", SCROLL_SPEED_LABELS) { a.setOption("scrollSpeed", SCROLL_SPEEDS[it]) }
+            val selectStrip = choiceRow("Scroll strip", "On tap: the button between Left and Right shows and hides it", STRIP_LABELS) { a.setStrip(STRIP_MODES[it]) }
+            bind { s -> selectSpeed(SCROLL_SPEEDS.indexOf(s.scrollSpeed).coerceAtLeast(0)); selectStrip(STRIP_MODES.indexOf(s.strip).coerceAtLeast(0)) }
+        }
+        list.group("Layout") {
+            section("Top row buttons", mediaPicker(), "Tap to show or hide each button")
+            toggleRow("Left-handed", "Swaps Left and Right and moves the scroll strip to the other side", onToggle = { a.setFlag("leftHanded", it) }) { it.leftHanded }
+            toggleRow("Hide home bar", "Trackpad and Air use the whole screen. Swipe up twice to go Home", onToggle = { a.setFlag("fullScreen", it) }) { it.fullScreen }
+            val selectStart = choiceRow("Start screen", "Where AirMouse opens", START_LABELS) { a.setOption("startScreen", START_SCREENS[it]) }
+            bind { s -> selectStart(START_SCREENS.indexOf(s.startScreen).coerceAtLeast(0)) }
+        }
+        list.group("Keyboard and Remote") {
+            toggleRow("Shortcut keys", "Keyboard tab: undo, cut, copy, paste, select all, find", onToggle = a::setShortcuts) { it.shortcuts }
+            toggleRow("Clipboard button", "Keyboard tab: type what you copied on the phone", onToggle = { a.setFlag("clipButton", it) }) { it.clipButton }
+            toggleRow("Remote tab", "Slides clicker and media remote", onToggle = { a.setFlag("remoteTab", it) }) { it.remoteTab }
+            val selectTalk = choiceRow("Talk timer", "Slides remote. Vibrates at 2 minutes left and at time up", TALK_LABELS) { a.setTalkMinutes(TALK_MINUTES[it]) }
+            bind { s -> selectTalk(TALK_MINUTES.indexOf(s.talkMinutes).coerceAtLeast(0)) }
+        }
+        list.group("Feel and display") {
+            val selectHaptic = choiceRow("Haptics", "A tick on every click", HAPTIC_LABELS) { a.setOption("haptic", HAPTICS[it]) }
+            val selectTheme = choiceRow("Theme", null, THEME_LABELS) { a.setOption("theme", THEMES[it]) }
+            bind { s -> selectHaptic(HAPTICS.indexOf(s.haptic).coerceAtLeast(0)); selectTheme(THEMES.indexOf(s.theme).coerceAtLeast(0)) }
+            toggleRow("Keep screen on", "While a computer is connected", onToggle = a::setKeepAwake) { it.keepAwake }
+        }
+        list.group("Connection") {
+            toggleRow("Reconnect in background", "Keeps trying every 10 s after the computer sleeps or walks away", onToggle = { a.setFlag("bgReconnect", it) }) { it.bgReconnect }
+            toggleRow("Settings per computer", "Speeds, scrolling, keyboard layout and top row are kept separately for each computer", onToggle = { a.setFlag("perComputer", it) }) { it.perComputer }
+        }
+        list.group("Help") {
+            val guide = k.box(false, Gravity.CENTER_VERTICAL).apply {
+                minimumHeight = dp(56)
+                setPadding(dp(24), dp(16), dp(20), dp(16))
+                background = k.states(0, p.sf)
+                setOnClickListener { a.nav("help") }
+            }
+            guide.add(k.label("Gesture guide", 16f, 600), w = 0, weight = 1f)
+            guide.add(k.icon(R.drawable.ic_chevron_right, p.mut), w = 20, h = 20)
+            cardRow(guide)
+            toggleRow("Show touch debug", "Finger count and last gesture on the pad", onToggle = a::setDebug) { it.debug }
+        }
+        list.add(k.label("AirMouse ${runCatching { k.ctx.packageManager.getPackageInfo(k.ctx.packageName, 0).versionName }.getOrNull() ?: ""} · works offline · no account", 13f, 400, p.mut).apply { gravity = Gravity.CENTER; setPadding(dp(24), dp(32), dp(24), dp(40)) })
 
         bind { s ->
             name.put(s.computerName)
             link.put(if (s.retrying) "Reconnecting" else "Connected")
             selectScroll(if (s.natural) 0 else 1)
-            selectStrip(STRIP_MODES.indexOf(s.strip).coerceAtLeast(0))
+            selectLayout(LAYOUTS.indexOf(s.layout).coerceAtLeast(0))
         }
     }
 
@@ -829,11 +951,19 @@ class Builder(
         os.setPadding(0, 0, dp(20), 0)
         val list = k.box()
         add(ScrollView(k.ctx).apply { addView(list) }, h = 0, weight = 1f)
-        GESTURES.forEach { (g, r) -> list.helpRow(g, r) }
+        val rows = GESTURES.associate { (g, r) -> g to list.helpRow(g, r).first }
         val swipes = SWIPES.map { list.helpRow(it, "", "") }
         list.helpRow("Air mode · turn wrist", "Move pointer")
+        val airHold = list.helpRow("Air mode · hold", "").first
         bind { s ->
             os.put(s.os)
+            val off = !s.tapClick // Settings > Tap to click off: taps do nothing, the buttons click
+            rows["Tap"]?.put(if (off) "Nothing · Tap to click is off" else "Click")
+            rows["Double tap"]?.put(if (off) "Press Left twice" else "Double click")
+            rows["Tap, then touch and drag"]?.put(if (off) "Hold Left and move" else "Drag")
+            rows["Two-finger tap"]?.put(if (off) "Nothing · press Right" else "Right click")
+            rows["Three-finger tap"]?.put(if (off) "Nothing" else "Middle click")
+            airHold.put(if (s.clutch) "Move pointer · Hold to move is on" else "Drag")
             val labels = HELP_SHORTCUTS[s.os].orEmpty()
             swipes.forEachIndexed { i, (action, keys) ->
                 action.put(labels.getOrElse(i) { "" })

@@ -31,6 +31,20 @@ class GesturesTest {
         assertTrue(!g.needsTick)
     }
 
+    @Test fun tapToClickOffIgnoresTaps() {
+        g.tapClick = false
+        tap(100f to 100f); tap(100f to 100f, 160f to 100f)
+        t += 500; g.tick(t)
+        assertEquals(0, clicks(Hid.LEFT)); assertEquals(0, clicks(Hid.RIGHT))
+    }
+
+    @Test fun scrollGainScalesScroll() {
+        g.scrollGain = 2.0
+        swipe(listOf(100f to 300f, 160f to 300f), 0f, -200f)
+        val total = log.filter { it.startsWith("scroll") }.sumOf { it.split(" ")[1].toInt() }
+        assertEquals(20, total) // 200 px at gain 2 = 20 wheel steps (1.0 gives 10)
+    }
+
     @Test fun doubleTapIsDoubleClick() {
         tap(100f to 100f); t += 100; tap(100f to 100f)
         assertEquals(2, clicks(Hid.LEFT))

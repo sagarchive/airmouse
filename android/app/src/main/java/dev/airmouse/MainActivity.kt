@@ -33,6 +33,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /** State machine + Bluetooth + sensors. Screens live in Ui; this class only feeds them [UiState]. */
 @SuppressLint("MissingPermission")
@@ -98,10 +99,24 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("airmouse", MODE_PRIVATE)
         sensors = getSystemService(SensorManager::class.java)
-        inUse = if (gyro == null || prefs.getString("mode", "air") == "pad") Screen.PAD else Screen.AIR
+        val theme = prefs.getString("theme", "system") ?: "system"
+        val haptic = prefs.getString("haptic", null) ?: if (prefs.getBoolean("haptics", true)) "light" else "off"
+        val startScreen = prefs.getString("startScreen", "last") ?: "last"
+        inUse = when {
+            gyro == null -> Screen.PAD
+            startScreen == "pad" -> Screen.PAD
+            startScreen == "air" -> Screen.AIR
+            prefs.getString("mode", "air") == "pad" -> Screen.PAD
+            else -> Screen.AIR
+        }
         s = s.copy(
-            dark = isDark(resources.configuration),
-            haptics = prefs.getBoolean("haptics", true),
+            theme = theme,
+            dark = themeDark(theme, resources.configuration),
+            haptic = haptic,
+            haptics = haptic != "off",
+            startScreen = startScreen,
+            tapClick = prefs.getBoolean("tapClick", true),
+            leftHanded = prefs.getBoolean("leftHanded", false),
             debug = prefs.getBoolean("debug", false),
             clutch = prefs.getBoolean("clutch", false),
             shortcuts = prefs.getBoolean("shortcuts", true),
@@ -149,7 +164,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
             proxyPending = true
             if (!bt.getProfileProxy(this, proxyListener, BluetoothProfile.HID_DEVICE)) { proxyPending = false; return go(Screen.UNSUPPORTED) }
         }
-        if (s.screen in SETUP) go(if (savedHost() != null) inUse else Screen.COMPUTERS) else refresh()
+        if (s.screen in SETUP) go(if (savedHost() != null) startTarget() else Screen.COMPUTERS) else refresh()
     }
 
     private val btState = object : BroadcastReceiver() {
@@ -222,7 +237,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
                     prefs.edit().putString("host", device.address).apply()
                     pendingOs?.let { prefs.edit().putString("os:${device.address}", it).apply(); pendingOs = null }
                     handler.removeCallbacks(countdown)
-                    if (s.screen in SETUP || s.screen == Screen.PAIR || s.screen == Screen.COMPUTERS) return go(inUse)
+                    if (s.screen in SETUP || s.screen == Screen.PAIR || s.screen == Screen.COMPUTERS) return go(startTarget())
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     if (device.address == connecting) connecting = null
@@ -296,6 +311,8 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     private fun osFor(address: String?, name: String) = address?.let { prefs.getString("os:$it", null) } ?: guessOs(name)
 
     private fun refresh() {
+        gestures.tapClick = s.tapClick
+        gestures.scrollGain = scrollGain()
         val saved = prefs.getString("host", null)
         val name = host?.name ?: savedHost()?.name ?: ""
         val computers = adapter?.bondedDevices.orEmpty()
@@ -316,8 +333,8 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
             retrying = host == null && saved != null,
             computers = computers,
             phoneName = adapter?.name ?: "this phone",
-            airPct = (air.gain / AIR_MAX * 100).toInt(),
-            padPct = (trackpad.gain / PAD_DEFAULT * 100).toInt(),
+            airPct = pctOf(air.gain, AIR_DEFAULT),
+            padPct = pctOf(trackpad.gain, PAD_DEFAULT),
         )
         // Keep screen on: only while a computer is connected, so an idle app never holds the screen.
         if (s.keepAwake && host != null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -332,11 +349,22 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     }
 
     private fun isDark(c: Configuration) = c.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    private fun themeDark(theme: String, c: Configuration) = when (theme) { "light" -> false; "dark" -> true; else -> isDark(c) }
+
+    /** Settings > Start screen: where the app opens once a computer is there. */
+    private fun startTarget() = when (s.startScreen) {
+        "keys" -> Screen.KEYS
+        "remote" -> if (s.remoteTab) Screen.REMOTE else inUse
+        else -> inUse
+    }
+
+    private fun keyFor(c: Char) = Hid.keyFor(c, s.layout, s.os)
+    private fun scrollGain() = when (s.scrollSpeed) { "slow" -> 0.5; "fast" -> 2.0; else -> 1.0 }
 
     // configChanges="uiMode" keeps the activity (and the HID link) alive across a dark-mode switch.
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        s = s.copy(dark = isDark(newConfig)); refresh()
+        s = s.copy(dark = themeDark(s.theme, newConfig)); refresh()
     }
 
     // ---- UiActions ----
@@ -417,7 +445,21 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     }
 
     override fun setNatural(v: Boolean) { save { putBoolean(it("natural"), v) }; s = s.copy(natural = v); refresh() }
-    override fun setHaptics(v: Boolean) { prefs.edit().putBoolean("haptics", v).apply(); s = s.copy(haptics = v); refresh() }
+    override fun setHaptics(v: Boolean) = setOption("haptic", if (v) "light" else "off")
+
+    override fun setOption(key: String, value: String) {
+        if (key == "scrollSpeed" || key == "layout") save { putString(it(key), value) } // per computer
+        else prefs.edit().putString(key, value).apply()
+        s = when (key) {
+            "scrollSpeed" -> s.copy(scrollSpeed = value)
+            "layout" -> s.copy(layout = value)
+            "haptic" -> s.copy(haptic = value, haptics = value != "off")
+            "startScreen" -> s.copy(startScreen = value)
+            "theme" -> s.copy(theme = value, dark = themeDark(value, resources.configuration))
+            else -> return
+        }
+        refresh()
+    }
     override fun setClutch(v: Boolean) { prefs.edit().putBoolean("clutch", v).apply(); s = s.copy(clutch = v); refresh() }
     override fun setStrip(mode: String) { save { putString(it("strip"), mode) }; s = s.copy(strip = mode, stripOpen = false); refresh() }
     override fun toggleStrip() { s = s.copy(stripOpen = !s.stripOpen); refresh() }
@@ -441,12 +483,14 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     private fun loadProfile() {
         val a = currentAddress().takeIf { s.perComputer }
         fun k(key: String) = if (a != null && prefs.contains("$key@$a")) "$key@$a" else key
-        air.gain = prefs.getFloat(k("airGainV2"), AIR_MAX.toFloat()).toDouble() // default: fastest; users turn it down
+        air.gain = prefs.getFloat(k("airGainV2"), AIR_DEFAULT.toFloat()).toDouble()
         trackpad.gain = prefs.getFloat(k("padGainV2"), PAD_DEFAULT.toFloat()).toDouble()
         s = s.copy(
             natural = prefs.getBoolean(k("natural"), true),
             strip = prefs.getString(k("strip"), "tap") ?: "tap",
             mediaKeys = prefs.getStringSet(k("media"), null)?.toSet() ?: MEDIA_GROUPS_ALL,
+            scrollSpeed = prefs.getString(k("scrollSpeed"), "normal") ?: "normal",
+            layout = prefs.getString(k("layout"), "us") ?: "us",
         )
     }
 
@@ -458,6 +502,8 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
             "perComputer" -> s.copy(perComputer = v)
             "bgReconnect" -> s.copy(bgReconnect = v)
             "fullScreen" -> s.copy(fullScreen = v)
+            "tapClick" -> s.copy(tapClick = v)
+            "leftHanded" -> s.copy(leftHanded = v)
             else -> return
         }
         if (key == "perComputer") loadProfile()
@@ -472,7 +518,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     private val typer = object : Runnable {
         override fun run() {
             if (host == null || typed >= typing.length) { typing = ""; return }
-            Hid.keyFor(typing[typed++])?.let { (m, k) -> sendKeys(m, k) }
+            keyFor(typing[typed++])?.let { (m, k) -> sendKeys(m, k) }
             handler.postDelayed(this, TYPE_GAP_MS)
         }
     }
@@ -482,7 +528,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         val clip = getSystemService(android.content.ClipboardManager::class.java).primaryClip
         val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().replace("\r", "").take(CLIP_MAX)
         if (text.isEmpty()) return toast("Phone clipboard is empty")
-        val keep = text.filter { Hid.keyFor(it) != null }
+        val keep = text.filter { keyFor(it) != null }
         val skipped = text.length - keep.length
         handler.removeCallbacks(typer)
         typing = keep; typed = 0
@@ -557,7 +603,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         when (cmd) {
             "next" -> { key("→"); if (talkStart == 0L) timerTap() } // the first Next starts a stopped timer (not a paused one)
             "prev" -> key("←")
-            "black" -> Hid.keyFor('b')?.let { (m, k) -> sendKeys(m, k) } // PowerPoint, Keynote, Slides: black screen
+            "black" -> keyFor('b')?.let { (m, k) -> sendKeys(m, k) } // PowerPoint, Keynote, Slides: black screen
         }
         ui.tick()
     }
@@ -577,7 +623,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     override fun shortcut(name: String) {
         val letter = SHORTCUT_LETTERS[name] ?: return
         val cmd = if (s.os == "macOS") Hid.GUI else Hid.CTRL
-        Hid.keyFor(letter)?.let { (_, key) -> sendKeys(cmd or takeMods(), key) }
+        keyFor(letter)?.let { (_, key) -> sendKeys(cmd or takeMods(), key) }
         ui.tick()
     }
 
@@ -603,11 +649,13 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
 
     override fun setDebug(v: Boolean) { prefs.edit().putBoolean("debug", v).apply(); s = s.copy(debug = v); refresh(); showDebug() }
 
-    // ×1.25 per step, remembered across launches.
-    override fun speed(which: String, dir: Int) {
-        val f = 1.25.pow(dir)
-        if (which == "air") { air.gain = (air.gain * f).coerceIn(150.0, AIR_MAX); save { putFloat(it("airGainV2"), air.gain.toFloat()) } }
-        else { trackpad.gain = (trackpad.gain * f).coerceIn(0.4, 12.0); save { putFloat(it("padGainV2"), trackpad.gain.toFloat()) } }
+    // Settings slider, 5% steps. 50% is the tuned default; 0% is 4x slower and 100% 4x faster, on a log scale so
+    // every step feels the same size. The gain itself is stored, so older saved speeds keep working.
+    override fun setSpeed(which: String, pct: Int) {
+        val air = which == "air"
+        val gain = gainOf(pct.coerceIn(0, 100), if (air) AIR_DEFAULT else PAD_DEFAULT)
+        if (air) { this.air.gain = gain; save { putFloat(it("airGainV2"), gain.toFloat()) } }
+        else { trackpad.gain = gain; save { putFloat(it("padGainV2"), gain.toFloat()) } }
         refresh()
     }
 
@@ -665,7 +713,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     }
 
     override fun wheel(dyPx: Float) {
-        val w = stripWheel.take(-dyPx * px / 20.0)
+        val w = stripWheel.take(-dyPx * px / 20.0 * scrollGain())
         if (w != 0) scroll(w, 0)
     }
 
@@ -676,7 +724,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     }
 
     override fun typed(text: String) {
-        text.forEach { c -> Hid.keyFor(c)?.let { (m, k) -> sendKeys(m or takeMods(), k) } }
+        text.forEach { c -> keyFor(c)?.let { (m, k) -> sendKeys(m or takeMods(), k) } }
     }
 
     override fun erased(count: Int) = repeat(count) { sendKeys(takeMods(), Hid.KEY_BACKSPACE) }
@@ -807,7 +855,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         const val FULL_PAD_DP = 464f   // √(width × height) of the full portrait trackpad on that phone
         const val EXTRA_MODE = "mode"
         const val MOVE_GAP_NS = 8_000_000L // ≤125 move reports/s: about what a Bluetooth HID link carries
-        const val PAD_DEFAULT = 2.4    // trackpad gain shown as 100% (2x the first tuning; users asked for faster)
+        const val PAD_DEFAULT = 2.4    // trackpad gain shown as 50% (2x the first tuning; users asked for faster)
         val IN_USE = setOf(Screen.PAD, Screen.AIR, Screen.KEYS)
         val VOLUME_KEYS = mapOf(KeyEvent.KEYCODE_VOLUME_UP to Hid.VOL_UP, KeyEvent.KEYCODE_VOLUME_DOWN to Hid.VOL_DOWN)
         const val REGISTER_RETRIES = 3
@@ -818,7 +866,11 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         const val REQ_NOTIF = 2
         const val REQ_DISCOVER = 3
         const val DISCOVERABLE_S = 120
-        const val AIR_MAX = 9000.0 // counts per radian
+        const val AIR_DEFAULT = 9000.0 // counts per radian, shown as 50%
+        const val SPEED_RANGE = 4.0    // 0% = default / 4, 100% = default x 4
+        fun pctOf(gain: Double, def: Double) =
+            (50 + 50 * kotlin.math.ln(gain / def) / kotlin.math.ln(SPEED_RANGE)).roundToInt().coerceIn(0, 100)
+        fun gainOf(pct: Int, def: Double) = def * SPEED_RANGE.pow((pct - 50) / 50.0)
         val PERMS = arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
         val SETUP = setOf(Screen.ONBOARD, Screen.PERM, Screen.BT_OFF, Screen.UNSUPPORTED)
         val MOD_BITS = mapOf("ctrl" to Hid.CTRL, "shift" to Hid.SHIFT, "alt" to Hid.ALT, "meta" to Hid.GUI)

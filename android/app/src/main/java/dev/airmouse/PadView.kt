@@ -19,6 +19,10 @@ class PadView(ctx: Context, private val actions: UiActions) : View(ctx) {
         set(v) { if (field != v) { field = v; invalidate() } }
     var debugText: String? = null
         set(v) { if (field != v) { field = v; invalidate() } }
+    /** First-run help, drawn faintly in the middle until the first touch: a blank pad hides its gestures. */
+    var hints: List<String> = emptyList()
+        set(v) { if (field != v) { field = v; invalidate() } }
+    private var touched = false
 
     private val d = ctx.resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -41,6 +45,7 @@ class PadView(ctx: Context, private val actions: UiActions) : View(ctx) {
         // up to a frame less lag. The HID side coalesces so Bluetooth isn't flooded.
         if (e.actionMasked == MotionEvent.ACTION_DOWN && android.os.Build.VERSION.SDK_INT >= 30) requestUnbufferedDispatch(e)
         actions.padTouch(e)
+        touched = true
         fingers = 0
         if (e.actionMasked != MotionEvent.ACTION_UP && e.actionMasked != MotionEvent.ACTION_CANCEL) {
             val lifting = if (e.actionMasked == MotionEvent.ACTION_POINTER_UP) e.actionIndex else -1
@@ -84,6 +89,11 @@ class PadView(ctx: Context, private val actions: UiActions) : View(ctx) {
                 val sp = if (h >= 36 * d) 18f else 14f
                 text(c, "Reconnecting…", sp, Typeface.SANS_SERIF, palette.ink, w / 2, h / 2 + sp * 0.45f * d, Paint.Align.CENTER, 800)
             }
+        }
+        if (!retry && !touched && fingers == 0 && h >= 200 * d) { // not on the Keyboard tab's mini pad
+            val line = 22 * d
+            var y = h / 2 - (hints.size - 1) * line / 2 + 4 * d
+            for (s in hints) { text(c, s, 12f, Typeface.SANS_SERIF, palette.mut, w / 2, y, Paint.Align.CENTER); y += line }
         }
         debugText?.let { text(c, it, 12f, Typeface.MONOSPACE, palette.mut, border + 12 * d, h - border - 10 * d) }
     }

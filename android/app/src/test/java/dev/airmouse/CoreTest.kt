@@ -8,6 +8,18 @@ import kotlin.math.abs
 import kotlin.random.Random
 
 class CoreTest {
+    @Test fun keyboardLayoutsTypeTheRightKeys() {
+        assertEquals(Hid.SHIFT to 0x1F, Hid.keyFor('@'))                       // US: Shift+2
+        assertEquals(Hid.SHIFT to 0x34, Hid.keyFor('@', "uk", "Windows"))      // UK PC: Shift+'
+        assertEquals(Hid.SHIFT to 0x1F, Hid.keyFor('@', "uk", "macOS"))        // Mac British: Shift+2
+        assertEquals(Hid.ALT to 0x20, Hid.keyFor('#', "uk", "macOS"))          // Mac British: Option+3
+        assertEquals(0 to 0x1D, Hid.keyFor('y', "de", "Windows"))             // QWERTZ: y on the Z key
+        assertEquals(Hid.RALT to 0x14, Hid.keyFor('@', "de", "Windows"))       // AltGr+Q
+        assertEquals(Hid.ALT to 0x0F, Hid.keyFor('@', "de", "macOS"))          // Option+L
+        assertEquals(0 to 0x2F, Hid.keyFor('ü', "de", "Linux"))
+        assertEquals(null, Hid.keyFor('ü'))                                    // not on a US keyboard
+    }
+
     @Test fun descriptorCollectionsBalancedAndInputBitsMatchReport() {
         // Walk HID short items: sum Input bits, check collections close.
         val d = Hid.DESCRIPTOR

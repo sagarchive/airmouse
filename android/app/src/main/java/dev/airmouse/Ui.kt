@@ -97,7 +97,13 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
 
     /** Haptic tick for a click, only while the last rendered state has haptics on. */
     fun tick() {
-        if (last.haptics) root.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        when (last.haptic) {
+            "off" -> Unit
+            "strong" -> if (Build.VERSION.SDK_INT >= 29) activity.getSystemService(android.os.Vibrator::class.java)
+                ?.vibrate(android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_HEAVY_CLICK))
+                else root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            else -> root.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        }
     }
 
     /** Eyes-off link feedback: two long pulses when the computer is lost, one short when it's back. */
@@ -141,7 +147,7 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
         val kit = Kit(activity, if (s.dark) DARK else LIGHT)
         pad.palette = kit.p
         styleField(kit)
-        val builder = Builder(kit, keys, pad, field).also { it.strip = s.strip; it.media = s.mediaKeys; it.remoteTab = s.remoteTab }
+        val builder = Builder(kit, keys, pad, field).also { it.strip = s.strip; it.media = s.mediaKeys; it.remoteTab = s.remoteTab; it.leftHanded = s.leftHanded }
         builtStrip = s.strip; builtMedia = s.mediaKeys; builtRemoteTab = s.remoteTab
         var content = builder.build(s.screen) // detaches pad and field from the old tree
         // Fixed-layout screens scroll on short or old phones instead of clipping their buttons.
@@ -149,9 +155,12 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
             isFillViewport = true
             addView(content, FrameLayout.LayoutParams(MATCH, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
+        // Same screen rebuilt (theme switch, rotation): keep the list where the user was, don't jump to the top.
+        val keepY = if (s.screen == builtScreen) root.firstScroll()?.scrollY ?: 0 else 0
         root.removeAllViews()
         root.setBackgroundColor(kit.p.bg)
         root.addView(content, MATCH, MATCH)
+        if (keepY > 0) content.firstScroll()?.let { sv -> sv.post { sv.scrollTo(0, keepY) } }
         binders = builder.binders
         builtScreen = s.screen
         builtDark = s.dark
@@ -179,10 +188,11 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO // no "Passwords" bar for the visible-password type
-            // Only characters the computer can receive (US layout) may enter the field, so field == computer text.
+            // Only characters the computer can receive (its layout, Settings) may enter the field, so field == computer text.
             filters = arrayOf(android.text.InputFilter { src, start, end, _, _, _ ->
-                val kept = src.subSequence(start, end).filter { Hid.keyFor(it) != null }
-                if (kept.length == end - start) null else kept.also { notSent(src.subSequence(start, end).first { Hid.keyFor(it) == null }) }
+                val ok = { c: Char -> Hid.keyFor(c, last.layout, last.os) != null }
+                val kept = src.subSequence(start, end).filter(ok)
+                if (kept.length == end - start) null else kept.also { notSent(src.subSequence(start, end).first { !ok(it) }) }
             })
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             addTextChangedListener(object : TextWatcher {
@@ -209,7 +219,7 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
         val now = android.os.SystemClock.uptimeMillis()
         if (now - notSentAt < 3000) return
         notSentAt = now
-        android.widget.Toast.makeText(activity, "\"$c\" isn't on a US keyboard, so it can't be sent", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(activity, "\"$c\" isn't on the ${LAYOUT_NAMES[last.layout] ?: "US"} keyboard, so it can't be sent", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun styleField(kit: Kit) = field.apply {
@@ -291,3 +301,9 @@ class Ui(private val activity: Activity, private val actions: UiActions) {
 
 private const val MAX_TEXT = 80
 private val IN_USE_SCREENS = setOf(Screen.PAD, Screen.AIR, Screen.KEYS, Screen.REMOTE)
+
+private fun View.firstScroll(): android.widget.ScrollView? = when (this) {
+    is android.widget.ScrollView -> this
+    is android.view.ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).firstScroll() }
+    else -> null
+}

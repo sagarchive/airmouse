@@ -86,6 +86,9 @@ class Gestures(private val out: PadOut, private val pointer: TrackpadPointer = T
     private var dragArmed = false
     private var dragging = false
 
+    var tapClick = true    // off: taps don't click; the LEFT / RIGHT buttons do
+    var scrollGain = 1.0   // Settings > Scroll speed
+
     val needsTick get() = clickAt >= 0 || momentum
 
     fun update(pts: List<Pair<Float, Float>>, t: Long) {
@@ -165,6 +168,7 @@ class Gestures(private val out: PadOut, private val pointer: TrackpadPointer = T
         when {
             dragging -> { out.button(Hid.LEFT, false); dragging = false }
             dragArmed -> { click(Hid.LEFT); if (tap) click(Hid.LEFT) } // the deferred tap, + 2nd tap = double-click
+            tap && !tapClick -> Unit
             tap -> when (maxN) {
                 1 -> clickAt = t + 250
                 2 -> click(Hid.RIGHT)
@@ -177,7 +181,7 @@ class Gestures(private val out: PadOut, private val pointer: TrackpadPointer = T
 
     // Fingers move up → content moves up, like a Mac trackpad. macOS "natural scrolling" also applies to wheels.
     private fun emitScroll(dx: Double, dy: Double) {
-        val w = wheel.take(-dy / 20); val p = pan.take(dx / 20)
+        val w = wheel.take(-dy * scrollGain / 20); val p = pan.take(dx * scrollGain / 20)
         if (w != 0 || p != 0) out.scroll(w, p)
     }
 

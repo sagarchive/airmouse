@@ -5,7 +5,7 @@
 Turn your Android phone into a Bluetooth mouse, trackpad and keyboard — wave it (gyro air mouse), use the screen as a trackpad, or type. Works with macOS, Windows and Linux with **nothing installed on the computer**. Free, open source, no ads. Also known as gyro mouse, hover mouse, motion mouse, remote mouse, wireless trackpad, presentation remote or Bluetooth keyboard for PC.
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
-[![Release v1.0.7](https://img.shields.io/badge/release-v1.0.7-blue)](https://github.com/sagarchive/airmouse/releases/latest)
+[![Release v1.0.8](https://img.shields.io/badge/release-v1.0.8-blue)](https://github.com/sagarchive/airmouse/releases/latest)
 [![Android 9+](https://img.shields.io/badge/Android-9%2B-6ED18C?logo=android)](https://developer.android.com/about/versions/pie)
 
 ## Demo

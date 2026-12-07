@@ -32,8 +32,52 @@ object Hid {
     private const val SHIFTED = "_+{}|:\"~<>?"
     private val SYMBOL_KEYS = intArrayOf(0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38)
 
+    const val RALT = 0x40 // AltGr on Windows/Linux layouts
+
+    /**
+     * (modifiers, key) that types [c] with the computer's [layout] ("us" | "uk" | "de") set to it,
+     * or null if it has no key. Mac layouts reach a few symbols through Option instead of AltGr.
+     */
+    fun keyFor(c: Char, layout: String = "us", os: String = "macOS"): Pair<Int, Int>? = when (layout) {
+        "uk" -> if (os == "macOS") UK_MAC[c] ?: us(c) else UK_WIN[c] ?: us(c)
+        "de" -> de(c, os == "macOS")
+        else -> us(c)
+    }
+
+    // Only the keys that differ from US; everything else falls through to us().
+    private val UK_MAC = mapOf('@' to (SHIFT to 0x1F), '£' to (SHIFT to 0x20), '#' to (ALT to 0x20))
+    private val UK_WIN = mapOf(
+        '"' to (SHIFT to 0x1F), '@' to (SHIFT to 0x34), '£' to (SHIFT to 0x20), '#' to (0 to 0x32),
+        '~' to (SHIFT to 0x32), '\\' to (0 to 0x64), '|' to (SHIFT to 0x64), '¬' to (SHIFT to 0x35), '€' to (RALT to 0x21),
+    )
+    private val DE = mapOf(
+        '!' to (SHIFT to 0x1E), '"' to (SHIFT to 0x1F), '§' to (SHIFT to 0x20), '$' to (SHIFT to 0x21),
+        '%' to (SHIFT to 0x22), '&' to (SHIFT to 0x23), '/' to (SHIFT to 0x24), '(' to (SHIFT to 0x25),
+        ')' to (SHIFT to 0x26), '=' to (SHIFT to 0x27), 'ß' to (0 to 0x2D), '?' to (SHIFT to 0x2D),
+        '+' to (0 to 0x30), '*' to (SHIFT to 0x30), '#' to (0 to 0x32), '\'' to (SHIFT to 0x32),
+        'ü' to (0 to 0x2F), 'Ü' to (SHIFT to 0x2F), 'ö' to (0 to 0x33), 'Ö' to (SHIFT to 0x33),
+        'ä' to (0 to 0x34), 'Ä' to (SHIFT to 0x34), ',' to (0 to 0x36), ';' to (SHIFT to 0x36),
+        '.' to (0 to 0x37), ':' to (SHIFT to 0x37), '-' to (0 to 0x38), '_' to (SHIFT to 0x38),
+        '<' to (0 to 0x64), '>' to (SHIFT to 0x64), '°' to (SHIFT to 0x35),
+    )
+    private val DE_WIN = mapOf(
+        '@' to (RALT to 0x14), '€' to (RALT to 0x08), '{' to (RALT to 0x24), '[' to (RALT to 0x25),
+        ']' to (RALT to 0x26), '}' to (RALT to 0x27), '\\' to (RALT to 0x2D), '~' to (RALT to 0x30), '|' to (RALT to 0x64),
+    )
+    private val DE_MAC = mapOf(
+        '@' to (ALT to 0x0F), '€' to (ALT to 0x08), '[' to (ALT to 0x22), ']' to (ALT to 0x23),
+        '|' to (ALT to 0x24), '{' to (ALT to 0x25), '}' to (ALT to 0x26), '\\' to ((SHIFT or ALT) to 0x24),
+    )
+
+    // German QWERTZ: Y and Z trade places; symbols live elsewhere (dead keys like ^ ´ ` are left out).
+    private fun de(c: Char, mac: Boolean): Pair<Int, Int>? = when (c) {
+        'y' -> 0 to 0x1D; 'z' -> 0 to 0x1C; 'Y' -> SHIFT to 0x1D; 'Z' -> SHIFT to 0x1C
+        in 'a'..'z', in 'A'..'Z', in '0'..'9', ' ', '\n', '\t' -> us(c)
+        else -> DE[c] ?: (if (mac) DE_MAC[c] else DE_WIN[c])
+    }
+
     /** US-layout (modifiers, key) for a typed character, or null if it has no key. */
-    fun keyFor(c: Char): Pair<Int, Int>? = when (c) {
+    private fun us(c: Char): Pair<Int, Int>? = when (c) {
         in 'a'..'z' -> 0 to 0x04 + (c - 'a')
         in 'A'..'Z' -> SHIFT to 0x04 + (c - 'A')
         in '1'..'9' -> 0 to 0x1E + (c - '1')

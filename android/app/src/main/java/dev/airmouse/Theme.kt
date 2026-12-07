@@ -193,40 +193,82 @@ class Kit(val ctx: Context, val p: Palette) {
         }
     }
 
-    /** Title, large value and two 56dp square buttons. The setter takes the value text. */
-    fun stepper(title: String, decDesc: String, incDesc: String, onStep: (Int) -> Unit): Pair<View, (String) -> Unit> {
-        val value = label("", 26f, 800, lh = 1.1f)
-        val row = box(false, Gravity.CENTER_VERTICAL).apply {
-            minimumHeight = dp(80)
-            setPadding(dp(24), 0, dp(24), 0)
+    /** Settings surface: lifted grey on true black, white on the light grey page (grouped-list convention). */
+    val card get() = if (p == DARK) p.sf2 else 0xFFFFFFFF.toInt()
+
+    /**
+     * Bottom sheet of choices: title, optional note, then one 56dp row per option with a square radio.
+     * Picking closes it; tapping outside or Back cancels. Sits within thumb reach at the bottom of the screen.
+     */
+    fun sheet(title: String, note: String?, labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
+        val dialog = android.app.Dialog(ctx)
+        val col = box().apply { setBackgroundColor(card) }
+        col.add(label(title, 20f, 800).apply { setPadding(dp(24), dp(24), dp(24), 0) })
+        note?.let { col.add(label(it, 14f, 400, p.mut, lh = 1.3f).apply { setPadding(dp(24), dp(4), dp(24), 0) }) }
+        col.add(View(ctx), h = 8)
+        labels.forEachIndexed { i, l ->
+            val on = i == selected
+            val row = col.add(box(false, Gravity.CENTER_VERTICAL).apply {
+                setPadding(dp(24), 0, dp(24), 0)
+                background = states(0, p.sf)
+                contentDescription = l
+                state(on)
+                setOnClickListener {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    dialog.dismiss()
+                    if (!on) onPick(i)
+                }
+            }, h = 56)
+            row.add(label(l, 16f, if (on) 800 else 400), w = 0, weight = 1f)
+            row.add(FrameLayout(ctx).apply { // square radio, the same language as the square switch knob
+                background = shape(0, p.ink)
+                if (on) addView(View(ctx).apply { setBackgroundColor(p.ink) }, FrameLayout.LayoutParams(dp(10), dp(10), Gravity.CENTER))
+            }, w = 20, h = 20)
         }
-        val text = row.add(box(), w = 0, weight = 1f)
-        text.add(label(title, 13f, 600, p.mut), w = WRAP)
-        text.add(value, w = WRAP)
-        listOf(Triple(R.drawable.ic_minus, decDesc, -1), Triple(R.drawable.ic_plus, incDesc, 1)).forEach { (res, desc, dir) ->
-            val b = FrameLayout(ctx).apply {
-                background = states(0, p.sf, p.ink)
-                contentDescription = desc
-                addView(icon(res),FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
-                setOnClickListener { onStep(dir) }
-            }
-            row.add(b, w = 52, h = 52, ms = 12) // = segmented control's outer height (48 + 2×2dp border)
+        val base = dp(16)
+        col.setPadding(0, 0, 0, base)
+        col.setOnApplyWindowInsetsListener { v, ins -> // clear the gesture bar on edge-to-edge phones
+            @Suppress("DEPRECATION") v.setPadding(0, 0, 0, base + ins.systemWindowInsetBottom); ins
         }
-        return row to { value.text = it }
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(col)
+        dialog.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM)
+            setDimAmount(0.5f)
+            setWindowAnimations(android.R.style.Animation_InputMethod) // slides up from the bottom
+        }
+        dialog.show()
     }
+
+    /** Title and value on top, a 0..100 slider below with Slower / Faster at its ends. The setter takes the value. */
+    fun slider(title: String, onChange: (Int) -> Unit): Pair<View, (Int) -> Unit> {
+        val col = box().apply { setPadding(dp(24), dp(16), dp(24), dp(12)) }
+        val top = col.add(box(false, Gravity.CENTER_VERTICAL))
+        top.add(label(title, 16f, 600), w = 0, weight = 1f) // same title style as the switch rows
+        val value = top.add(label("", 15f, 800), w = WRAP)
+        val bar = col.add(Slider(ctx, p) { v -> value.text = pct(v); onChange(v) }.apply { contentDescription = title }, h = 44, mt = 4)
+        val ends = col.add(box(false))
+        ends.add(label("Slower", 13f, 400, p.mut), w = 0, weight = 1f)
+        ends.add(label("Faster", 13f, 400, p.mut).apply { gravity = Gravity.END }, w = 0, weight = 1f)
+        return col to { v -> value.text = pct(v); bar.value = v }
+    }
+
+    private fun pct(v: Int) = if (v == 50) "50% · Default" else "$v%" // users can always find their way back
 
     /** Row with title, sub text and a switch. A [planned] row is badged and disabled. The setter takes the value. */
     fun switch(title: String, sub: String, planned: Boolean, onToggle: (Boolean) -> Unit): Pair<View, (Boolean) -> Unit> {
         val toggle = Toggle(ctx, p)
         val row = box(false, Gravity.CENTER_VERTICAL).apply {
             minimumHeight = dp(72)
-            setPadding(dp(24), dp(8), dp(24), dp(8))
+            setPadding(dp(24), dp(16), dp(24), dp(16))
         }
         val text = row.add(box(), w = 0, weight = 1f)
         val head = text.add(box(false, Gravity.CENTER_VERTICAL))
         head.add(label(title, 16f, 600), w = WRAP)
         if (planned) head.add(badge(), w = WRAP, ms = 8)
-        text.add(label(sub, 13f, 400, p.mut), w = WRAP, mt = 2)
+        text.add(label(sub, 14f, 400, p.mut, lh = 1.3f), w = WRAP, mt = 4)
         row.add(toggle, w = 52, h = 32, ms = 12)
         if (planned) {
             toggle.alpha = 0.45f
@@ -296,3 +338,79 @@ fun View.excludeEdgesButMiddle(w: Int = width, h: Int = height) {
 }
 
 private const val BACK_EDGE_DP = 32 // a bit wider than the system's Back-gesture inset on most phones
+
+/**
+ * Drag-to-set 0..100 in 5% steps: filled track, square thumb, a tick at 50 (the tuned default).
+ * It takes the touch only once the finger moves sideways, so the settings list still scrolls over it.
+ */
+class Slider(ctx: Context, private val p: Palette, private val onChange: (Int) -> Unit) : View(ctx) {
+    var value = 50
+        set(v) {
+            val c = v.coerceIn(0, 100)
+            if (field == c) return
+            field = c; invalidate()
+            if (Build.VERSION.SDK_INT >= 30) stateDescription = if (c == 50) "$c%, default" else "$c%"
+        }
+    private val d = ctx.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var dragging = false
+    private val inset get() = 12 * d // half the thumb, so 0 and 100 sit at the ends
+
+    init { isFocusable = true; if (Build.VERSION.SDK_INT >= 30) stateDescription = "50%, default" }
+
+    override fun onDraw(c: Canvas) {
+        val y = height / 2f
+        // Track spans the full width so its ends line up with the text above and below; the thumb stays inside it.
+        val w = width.toFloat()
+        val x = inset + (w - 2 * inset) * value / 100f
+        paint.color = p.rule; c.drawRect(0f, y - 2 * d, w, y + 2 * d, paint)
+        paint.color = p.mut; val m = w / 2; c.drawRect(m - d, y - 9 * d, m + d, y + 9 * d, paint) // default (50%)
+        paint.color = p.ink; c.drawRect(0f, y - 2 * d, x, y + 2 * d, paint)
+        c.drawRect(x - 12 * d, y - 12 * d, x + 12 * d, y + 12 * d, paint)
+    }
+
+    private fun setFrom(px: Float) {
+        val v = (((px - inset) / (width - 2 * inset) * 100f) / 5f).let { Math.round(it) * 5 }.coerceIn(0, 100)
+        if (v == value) return
+        value = v
+        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        onChange(v)
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility") // TalkBack adjusts it with scroll actions below
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; dragging = false }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                if (!dragging && kotlin.math.abs(e.x - downX) > slop && kotlin.math.abs(e.x - downX) > kotlin.math.abs(e.y - downY)) {
+                    dragging = true; parent.requestDisallowInterceptTouchEvent(true)
+                }
+                if (dragging) setFrom(e.x)
+            }
+            android.view.MotionEvent.ACTION_UP -> { if (!dragging) setFrom(e.x); parent.requestDisallowInterceptTouchEvent(false) }
+            android.view.MotionEvent.ACTION_CANCEL -> parent.requestDisallowInterceptTouchEvent(false)
+        }
+        return true
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.className = android.widget.SeekBar::class.java.name
+        info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+        info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+    }
+
+    override fun performAccessibilityAction(action: Int, args: android.os.Bundle?): Boolean {
+        val step = when (action) {
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> 5
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> -5
+            else -> return super.performAccessibilityAction(action, args)
+        }
+        val v = (value + step).coerceIn(0, 100)
+        if (v != value) { value = v; onChange(v) }
+        return true
+    }
+}
