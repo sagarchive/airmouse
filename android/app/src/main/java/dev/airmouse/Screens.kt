@@ -297,7 +297,8 @@ class Builder(
         val col = add(k.box(), w = 0, weight = 1f)
         col.add(k.label(c.os, 11f, 800, p.mut, em = 0.12f, caps = true), w = WRAP)
         col.add(k.label(c.name, 18f, 600), mt = 2)
-        col.add(k.label(c.status, 13f, if (c.connecting) 600 else 400, if (c.connecting) p.accInk else p.mut), mt = 2)
+        // Connecting: accent. Failed: full ink and bold, so it is seen. Otherwise a quiet note.
+        col.add(k.label(c.status, 13f, if (c.connecting || c.failed) 600 else 400, when { c.connecting -> p.accInk; c.failed -> p.ink; else -> p.mut }), mt = 2)
         add(k.icon(R.drawable.ic_chevron_right), w = 20, h = 20, ms = 12)
         setOnClickListener { a.pick(c.address) }
     }

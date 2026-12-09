@@ -66,6 +66,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
     private var registered = false
     private var proxyPending = false
     private var connecting: String? = null   // address we are trying to reach from the Computers list
+    private var failed: String? = null       // address the last attempt from the list could not reach: say so, don't just fall back
     private var pendingOs: String? = null    // OS picked on the Pair screen, saved once that computer connects
     private var buttons = 0
     private var inUse = Screen.AIR           // PAD or AIR: where KEYS / SETTINGS / back return to (Air by default)
@@ -229,8 +230,9 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
             when (state) {
                 BluetoothProfile.STATE_CONNECTED -> {
                     if (host == null && s.retrying) ui.buzz(lost = false) // back after a drop
+                    else if (connecting == device.address || s.screen == Screen.PAIR) ui.confirm() // a first connection should feel like it landed
                     val switched = prefs.getString("host", null) != device.address
-                    host = device; connecting = null
+                    host = device; connecting = null; failed = null
                     if (switched) { prefs.edit().putString("host", device.address).apply(); loadProfile() }
                     keepAlive(device)
                     sendBattery()
@@ -240,7 +242,7 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
                     if (s.screen in SETUP || s.screen == Screen.PAIR || s.screen == Screen.COMPUTERS) return go(startTarget())
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
-                    if (device.address == connecting) connecting = null
+                    if (device.address == connecting) { failed = connecting; connecting = null } // never fall back silently
                     if (device == host && s.bgReconnect) KeepAlive.show(this@MainActivity, "AirMouse is reconnecting", "Waiting for ${device.name ?: "your computer"} · tries every 10 s in the background")
                     if (device == host) { host = null; buttons = 0; ui.buzz(lost = true) }
                     handler.removeCallbacks(reconnect); handler.postDelayed(reconnect, 3000)
@@ -321,11 +323,12 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
                 val n = d.name ?: d.address
                 val status = when {
                     d.address == connecting -> "Connecting…"
+                    d.address == failed -> "Could not connect. Check it is on, awake and nearby"
                     d == host -> "Connected"
                     d.address == saved -> "Last used · connects automatically"
                     else -> "Paired"
                 }
-                Computer(d.address, n, osFor(d.address, n), status, d.address == connecting)
+                Computer(d.address, n, osFor(d.address, n), status, d.address == connecting, d.address == failed)
             }
         s = s.copy(
             computerName = name,
@@ -434,7 +437,9 @@ class MainActivity : Activity(), SensorEventListener, UiActions {
         if (device == host) return go(inUse) // already connected: just go back to using it
         host?.let { hid?.disconnect(it) }
         prefs.edit().putString("host", address).apply() // retries now target this computer
+        failed = null
         connecting = if (hid?.connect(device) == true) address else null // no callback follows a refused call
+        if (connecting == null) failed = address
         refresh()
     }
 

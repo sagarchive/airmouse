@@ -18,8 +18,9 @@ data class Computer(
     val address: String,
     val name: String,
     val os: String,          // "macOS" | "Windows" | "Linux"
-    val status: String,      // "Last used · connects automatically" | "Paired" | "Connecting…"
+    val status: String,      // "Last used · connects automatically" | "Paired" | "Connecting…" | the failure hint
     val connecting: Boolean,
+    val failed: Boolean = false, // the last attempt from this list did not connect
 )
 
 data class UiState(

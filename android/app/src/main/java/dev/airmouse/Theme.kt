@@ -198,11 +198,11 @@ class Kit(val ctx: Context, val p: Palette) {
 
     /**
      * Bottom sheet of choices: title, optional note, then one 56dp row per option with a square radio.
-     * Picking closes it; tapping outside or Back cancels. Sits within thumb reach at the bottom of the screen.
+     * Picking closes it; tapping outside, Back, or flicking it down cancels. Sits within thumb reach at the bottom of the screen.
      */
     fun sheet(title: String, note: String?, labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
         val dialog = android.app.Dialog(ctx)
-        val col = box().apply { setBackgroundColor(card) }
+        val col = SheetBox(ctx) { dialog.dismiss() }.apply { setBackgroundColor(card) }
         col.add(label(title, 20f, 800).apply { setPadding(dp(24), dp(24), dp(24), 0) })
         note?.let { col.add(label(it, 14f, 400, p.mut, lh = 1.3f).apply { setPadding(dp(24), dp(4), dp(24), 0) }) }
         col.add(View(ctx), h = 8)
@@ -412,5 +412,70 @@ class Slider(ctx: Context, private val p: Palette, private val onChange: (Int) -
         val v = (value + step).coerceIn(0, 100)
         if (v != value) { value = v; onChange(v) }
         return true
+    }
+}
+
+/**
+ * Bottom sheet body that follows a downward drag and is dismissed by a flick, even a short one, or by pulling it
+ * past a third of its height; otherwise it springs back. A new touch during the spring grabs it again.
+ */
+class SheetBox(ctx: Context, private val dismiss: () -> Unit) : LinearLayout(ctx) {
+    private val d = ctx.resources.displayMetrics.density
+    private val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
+    private var downY = 0f
+    private val ys = FloatArray(8) // recent raw positions: raw, because this view itself moves
+    private val ts = LongArray(8)
+    private var n = 0
+    private var dragging = false
+
+    init { orientation = VERTICAL }
+
+    override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean {
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> begin(e)
+            android.view.MotionEvent.ACTION_MOVE -> if (!dragging && e.rawY - downY > slop) { dragging = true; parent.requestDisallowInterceptTouchEvent(true) }
+        }
+        return dragging
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility") // the rows stay clickable; Back and the scrim also close it
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> begin(e)
+            android.view.MotionEvent.ACTION_MOVE -> {
+                sample(e)
+                if (e.rawY - downY > slop) dragging = true
+                if (dragging) translationY = (e.rawY - downY - slop).coerceAtLeast(0f)
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                sample(e)
+                if (dragging) {
+                    if (e.actionMasked == android.view.MotionEvent.ACTION_UP && (velocity() > 450 * d || translationY > height / 3f))
+                        animate().translationY(height.toFloat()).setDuration(140).withEndAction { dismiss() }.start()
+                    else animate().translationY(0f).setDuration(180).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                }
+                dragging = false
+            }
+        }
+        return true
+    }
+
+    private fun begin(e: android.view.MotionEvent) {
+        animate().cancel() // interruptible: catching it mid-spring hands control back to the finger
+        dragging = translationY > 0f
+        downY = e.rawY - translationY - if (dragging) slop.toFloat() else 0f
+        n = 0; sample(e)
+    }
+
+    private fun sample(e: android.view.MotionEvent) { ys[n % 8] = e.rawY; ts[n % 8] = e.eventTime; n++ }
+
+    /** Downward px/s over the last 100 ms of the gesture: a flick is judged by how it ends, not how it started. */
+    private fun velocity(): Float {
+        val last = n - 1
+        if (last < 1) return 0f
+        var first = last
+        while (first > 0 && last - first < 7 && ts[last % 8] - ts[(first - 1) % 8] <= 100) first--
+        val dt = ts[last % 8] - ts[first % 8]
+        return if (dt > 0) (ys[last % 8] - ys[first % 8]) / dt * 1000f else 0f
     }
 }
