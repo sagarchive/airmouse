@@ -4,84 +4,184 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AirMouse: your Android phone as a Bluetooth mouse, trackpad and keyboard</title>
-<meta name="description" content="Use an Android phone as a Bluetooth mouse, trackpad, keyboard and slide remote for macOS, Windows and Linux. Nothing to install on the computer. Free, open source, no ads, no account.">
-<style>
-  :root { --bg:#ffffff; --ink:#111111; --mut:#555555; --link:#b42318; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#000000; --ink:#f2f2f2; --mut:#a3a3a3; --link:#ff8a75; }
-  }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:18px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width:640px; margin:0 auto; padding:48px 20px 24px; }
-  h1 { font-size:32px; line-height:1.2; margin:0 0 16px; }
-  h2 { font-size:22px; line-height:1.3; margin:48px 0 12px; }
-  h3 { font-size:18px; margin:24px 0 4px; }
-  p, ol, ul { margin:0 0 12px; }
-  ol, ul { padding-left:24px; }
-  li { margin-bottom:8px; }
-  .muted { color:var(--mut); }
-  a { color:var(--link); }
-  .btns { display:flex; flex-wrap:wrap; gap:12px; margin:28px 0 12px; }
-  /* 56px tall and full width on a phone, so a thumb hits them easily */
-  .btn { display:block; min-height:56px; padding:15px 24px; border:2px solid var(--ink); color:var(--ink); text-decoration:none; font-weight:700; text-align:center; flex:1 1 240px; }
-  .btn.primary { background:var(--ink); color:var(--bg); }
-  .btn:focus-visible { outline:3px solid var(--link); outline-offset:2px; }
-  footer { max-width:640px; margin:0 auto; padding:24px 20px 56px; font-size:15px; color:var(--mut); }
-</style>
+<meta name="description" content="Use an Android phone as a Bluetooth mouse, trackpad, keyboard and slide remote for macOS, Windows and Linux. Nothing to install on the computer. Free, open source, no ads, no account. Try the real app in your browser.">
+<meta name="theme-color" content="#0b0b0b">
+<meta property="og:title" content="AirMouse: try the app in your browser">
+<meta property="og:description" content="A Bluetooth mouse, trackpad, keyboard and slide remote on your Android phone. Open source, no ads, no account, nothing to install on the computer. In closed beta: join us.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sagarchive.github.io/airmouse/">
+<meta property="og:image" content="https://sagarchive.github.io/airmouse/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A large red mouse cursor beside the words: Your phone is a mouse.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://sagarchive.github.io/airmouse/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/roboto-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="story.css">
+<link rel="stylesheet" href="phone.css">
+<link rel="stylesheet" href="scene.css">
+<link rel="stylesheet" href="playground.css">
+<link rel="stylesheet" href="mobile.css">
 </head>
 <body>
-<main>
+<a class="skip" href="#demo">Skip to the demo</a>
 
-  <h1>Use your Android phone as the mouse, trackpad and keyboard for your computer</h1>
-  <p class="muted">You pair it once over Bluetooth. Nothing needs installing on the computer, and it works with macOS, Windows and Linux.</p>
+<nav class="pill" aria-label="AirMouse">
+  <a class="pill-brand" href="#top"><img src="icon.svg" width="28" height="28" alt="">AirMouse</a>
+  <button type="button" class="pill-join" data-beta>Join the beta</button>
+</nav>
 
-  <div class="btns">
-    <a class="btn primary" href="https://github.com/sagarchive/airmouse/releases/latest/download/AirMouse.apk">Download the Android app</a>
-    <a class="btn" href="https://play.google.com/apps/testing/dev.airmouse">Join the test on Google Play</a>
+<section class="story" id="top" aria-label="AirMouse in four lines">
+  <div class="stage">
+    <div class="mt" aria-hidden="true">
+      <div class="rings"><i></i><i></i><i></i><i></i></div>
+      <div class="wirewrap"><span class="nd nd-a">Phone<small>AirMouse</small></span><span class="wl"></span><span class="nd nd-b">Computer<small>Nothing installed</small></span></div>
+      <svg class="cur" viewBox="0 0 22 22"><path d="M3 2l15 7-6.5 2L9 18z"/></svg>
+      <div class="slab"></div>
+      <div class="inkclip"><svg class="cur" viewBox="0 0 22 22"><path d="M3 2l15 7-6.5 2L9 18z"/></svg></div>
+    </div>
+    <div class="beat b1">
+      <p class="eyebrow">Android app · open source · closed beta</p>
+      <h1 class="big"><span class="bl"><span>Your phone</span></span><span class="bl"><span>is a mouse.</span></span></h1>
+      <p class="sub">A Bluetooth mouse, trackpad, keyboard and slide remote. Nothing to install on the computer.</p>
+      <p class="cue" aria-hidden="true">Scroll</p>
+    </div>
+    <div class="beat b2"><p class="big"><span class="bl"><span>No install.</span></span><span class="bl"><span>No account.</span></span><span class="bl"><span>No ads.</span></span></p></div>
+    <div class="beat b3"><p class="big"><span class="bl"><span>Pair it</span></span><span class="bl"><span>like headphones.</span></span></p></div>
+    <div class="beat b4">
+      <p class="big"><span class="bl"><span>Now you try.</span></span></p>
+      <p class="sub">The demo below is the real app. Then help us reach Google Play: it needs 12 testers for 14 days.</p>
+      <div class="b4-row"><button type="button" class="story-cta" data-beta>Join the beta</button><a class="story-link" href="#demo">Open the demo</a></div>
+    </div>
   </div>
-  <p class="muted">It is free, has no ads and needs no account. The source code is on <a href="https://github.com/sagarchive/airmouse">GitHub</a>.</p>
+</section>
 
-  <h2>Why it exists</h2>
-  <p>Most phone-as-mouse apps need a helper program on the computer, an account, or ads. That rules them out on a work laptop, a school machine, or any computer where you cannot install software.</p>
-  <p>AirMouse pairs over Bluetooth as an ordinary mouse and keyboard instead. The computer sees standard hardware, so there is nothing to install, no Wi-Fi network to share and no permission to grant on the computer.</p>
+<section class="demo-hero" id="demo" aria-labelledby="demo-title">
+  <div class="wrap-wide">
+    <p class="eyebrow">The real app, in your browser</p>
+    <h2 class="demo-title" id="demo-title">Try AirMouse before you install it.</h2>
+    <p class="demo-lede">Move your mouse over the phone’s trackpad and the cursor on the computer follows. Every screen and setting works. Needs Android 9 or later; there is no iPhone version.</p>
+    <div id="pg-root">
+      <div class="pg-skel" aria-hidden="true"><div class="a"></div><div class="b"></div></div>
+      <noscript><p class="ns">The demo needs JavaScript. AirMouse is a free Android app that turns your phone into a Bluetooth mouse, trackpad, keyboard and slide remote. <a href="https://github.com/sagarchive/airmouse/releases/latest/download/AirMouse.apk">Download the APK</a> or <a href="https://github.com/sagarchive/airmouse">read the code</a>.</p></noscript>
+    </div>
+  </div>
+</section>
 
-  <h2>When it helps</h2>
-  <h3>Presenting from across the room</h3>
-  <p>Move to the next or previous slide from wherever you are standing, and blank the screen with one tap.</p>
-  <h3>Using a computer from the couch</h3>
-  <p>Type and move the pointer on a computer connected to a TV, without getting up.</p>
-  <h3>Working at a desk with no trackpad</h3>
-  <p>Use the phone as the trackpad when a mouse is out of reach.</p>
+<main id="main">
 
-  <h2>What it does</h2>
-  <ul>
-    <li>A trackpad with laptop-style gestures: two-finger scroll that keeps coasting, pinch to zoom, and three-finger swipes to switch desktops.</li>
-    <li>An air mouse mode, where waving the phone moves the cursor through its gyroscope.</li>
-    <li>A keyboard with modifier and shortcut keys, US, UK and German layouts, and a button that types whatever is on the phone's clipboard.</li>
-    <li>A slide remote with a talk timer and a pointer, and a media remote with volume, brightness and track keys.</li>
-    <li>Speed sliders, a left-handed mode, a choice of scroll button or strip, and settings kept separately for each computer.</li>
-    <li>Automatic reconnection after the computer sleeps, and a link that survives locking the phone.</li>
-  </ul>
+  <section class="sec" id="pair">
+    <div class="wrap">
+      <p class="kicker">How it works</p>
+      <h2 class="h2">Three steps, no cable.</h2>
+      <ol class="steps">
+        <li style="--i:0"><b>01</b><h3>Install the app.</h3><p>Join the beta on Google Play, or download the APK. It needs Android 9 or later.</p></li>
+        <li style="--i:1"><b>02</b><h3>Pair from the computer.</h3><p>The phone shows up in the computer’s Bluetooth list under its own name.</p></li>
+        <li style="--i:2"><b>03</b><h3>Pick the computer in the app.</h3><p>Choose macOS, Windows or Linux so the shortcuts match.</p></li>
+      </ol>
+    </div>
+  </section>
 
-  <h2>Open source</h2>
-  <p>AirMouse is released under the GPL-3.0 licence. It uses no libraries beyond the Android SDK, and it has no network permission, so it cannot send anything off your phone. You can read the code, build it yourself and report problems on <a href="https://github.com/sagarchive/airmouse">GitHub</a>.</p>
+  <section class="sec" id="jobs">
+    <div class="wrap">
+      <p class="kicker">What it does</p>
+      <h2 class="h2">One phone, four jobs.</h2>
+      <div class="jobs">
+        <article style="--i:0"><h3>Trackpad</h3><p>One finger moves, a tap clicks, two fingers scroll, three switch desktops.</p><button type="button" class="try" data-try="pad">Try the trackpad</button></article>
+        <article style="--i:1"><h3>Air mouse</h3><p>Wave the phone and the gyroscope moves the cursor.</p><button type="button" class="try" data-try="air">Try air mouse</button></article>
+        <article style="--i:2"><h3>Keyboard</h3><p>Real key presses in US, UK or German layouts, and a button that types your clipboard.</p><button type="button" class="try" data-try="keys">Try the keyboard</button></article>
+        <article style="--i:3"><h3>Remote</h3><p>Next slide from across the room, a pointer, a black screen and a talk timer.</p><button type="button" class="try" data-try="slides">Try the remote</button></article>
+      </div>
+    </div>
+  </section>
 
-  <h2>How to set it up</h2>
-  <ol>
-    <li>Install the app on your Android phone.</li>
-    <li>Pair the phone with your computer in the computer's Bluetooth settings.</li>
-    <li>Open AirMouse, choose the computer, and tell it whether that computer runs macOS, Windows or Linux so the shortcuts match.</li>
-  </ol>
+  <section class="sec" id="not">
+    <div class="wrap">
+      <p class="kicker">Compatibility</p>
+      <h2 class="h2">What you need.</h2>
+      <div class="compat">
+        <div>
+          <h3 class="cp-h">Works with</h3>
+          <ul class="nots">
+            <li style="--i:0">An Android phone with Android 9 or later.</li>
+            <li style="--i:1">A Mac, Windows PC or Linux computer with Bluetooth.</li>
+            <li style="--i:2">A Google account, only to join the beta on Google Play. The APK needs none.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="cp-h">Doesn’t work with</h3>
+          <ul class="nots">
+            <li style="--i:0"><b>iPhone and iPad.</b> There is no iOS version.</li>
+            <li style="--i:1"><b>Phones without Bluetooth HID.</b> Some makers remove it. AirMouse tells you when you open it.</li>
+            <li style="--i:2"><b>TVs and game controllers.</b> AirMouse doesn’t control a TV on its own, and it isn’t a game controller.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
 
-  <h2>What it cannot do</h2>
-  <p>It does not control a TV by itself or work as a game controller. It needs an Android phone running Android 9 or newer, and the computer must accept Bluetooth keyboards and mice, which almost all do.</p>
+  <section class="sec" id="receipts">
+    <div class="wrap">
+      <p class="kicker">Receipts</p>
+      <h2 class="h2">Check it yourself.</h2>
+      <table class="spec">
+        <tbody>
+          <tr style="--i:0"><th scope="row">Network permission</th><td>None</td><td><a href="https://github.com/sagarchive/airmouse/blob/main/android/app/src/main/AndroidManifest.xml">Manifest</a></td></tr>
+          <tr style="--i:1"><th scope="row">Libraries at runtime</th><td>None</td><td><a href="https://github.com/sagarchive/airmouse/blob/main/android/app/build.gradle.kts">build.gradle.kts</a></td></tr>
+          <tr style="--i:2"><th scope="row">Code</th><td>About <span data-odo="3,600">3,600</span> lines of Kotlin</td><td><a href="https://github.com/sagarchive/airmouse/tree/main/android/app/src/main/java/dev/airmouse">Source</a></td></tr>
+          <tr style="--i:3"><th scope="row">Licence</th><td>GPL-3.0-or-later</td><td><a href="https://github.com/sagarchive/airmouse/blob/main/LICENSE">LICENSE</a></td></tr>
+          <tr style="--i:4"><th scope="row">Ads, accounts, tracking</th><td>None</td><td><a href="privacy.html">Privacy policy</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 
-  <h2>Privacy</h2>
-  <p>AirMouse keeps your settings on the phone and has no account, ads or tracking. The full text is in the <a href="https://github.com/sagarchive/airmouse/blob/main/PRIVACY.md">privacy policy</a>.</p>
-
+  <section class="get" id="get">
+    <div class="wrap">
+      <h2 class="get-title">Get AirMouse.</h2>
+      <div class="btns">
+        <div class="get-opt"><button type="button" class="btn primary" data-beta>Join the beta</button><p class="fine">Installs from Google Play and counts toward the 12 testers. You need a Google account.</p></div>
+        <div class="get-opt"><a class="btn" href="https://github.com/sagarchive/airmouse/releases/latest/download/AirMouse.apk">Download the APK</a><p class="fine">Works on any phone with Android 9 or later. It does not count toward the 12 testers.</p></div>
+        <div class="get-opt"><a class="btn" href="https://github.com/sagarchive/airmouse">Read the code</a><p class="fine">Free, no ads, no account. If it fails on your phone, open an issue with the phone model and Android version.</p></div>
+      </div>
+    </div>
+  </section>
 </main>
-<footer>
-  AirMouse is open source under the GPL-3.0 licence. The code is on <a href="https://github.com/sagarchive/airmouse">GitHub</a>.
+
+<footer class="foot">
+  <p>AirMouse is open source under the GPL-3.0 licence. <a href="privacy.html">Privacy policy</a> · <a href="https://github.com/sagarchive/airmouse">GitHub</a></p>
 </footer>
+
+<dialog id="betaDialog" class="bd" aria-labelledby="bd-title">
+  <div class="bd-in">
+    <button type="button" class="bd-x" aria-label="Close" data-close>✕</button>
+    <p class="kicker">Closed beta</p>
+    <h2 id="bd-title">Join the AirMouse beta</h2>
+    <p class="bd-why">Google needs 12 testers for 14 days before an app can go public, so you would be one of them.</p>
+    <p class="bd-acct"><b>Use the same Google account in every step.</b> It has to be the account that is signed in to Google Play on your Android phone.</p>
+    <ol class="bd-steps">
+      <li data-step="1"><div class="n">Step 1 of 3</div><h3>Join the testers group</h3><p>Open the group and press <i>Join group</i>.</p><a class="bd-go" href="https://groups.google.com/g/testers-community" target="_blank" rel="noopener">Open the Google Group</a><button type="button" class="bd-done" data-done="1">Done</button></li>
+      <li data-step="2"><div class="n">Step 2 of 3</div><h3>Become a tester</h3><p>Open this on your phone and press <i>Become a tester</i>. It can take a few minutes after step 1 before Google lets you in.</p><a class="bd-go" href="https://play.google.com/apps/testing/dev.airmouse" target="_blank" rel="noopener">Open the opt-in page</a><button type="button" class="bd-done" data-done="2">Done</button>
+        <details class="bd-fix"><summary>Google says “If you’ve been invited to become a tester…”?</summary><p>That message means Google doesn’t see you on the tester list. Two causes cover almost every case.</p><ul><li>You are signed in with a different Google account than the one that joined the group. Switch accounts (profile picture, then the other account) and reload the page.</li><li>You haven’t joined the group yet, or you joined seconds ago. Finish step 1, wait a few minutes and try again.</li></ul></details>
+      </li>
+      <li data-step="3"><div class="n">Step 3 of 3</div><h3>Install from Google Play</h3><p>Install AirMouse and keep it installed for 14 days. Updates arrive through Play.</p><a class="bd-go" href="https://play.google.com/store/apps/details?id=dev.airmouse" target="_blank" rel="noopener">Open AirMouse on Google Play</a><button type="button" class="bd-done" data-done="3">Done</button></li>
+    </ol>
+    <div class="bd-copy"><label for="bdLink">On a computer? Copy the opt-in link and open it on your phone.</label><div><input id="bdLink" readonly value="https://play.google.com/apps/testing/dev.airmouse"><button type="button" id="bdCopy">Copy</button></div></div>
+    <p class="bd-alt"><b>On an iPhone?</b> AirMouse is Android only. <button type="button" id="bdShare" class="link">Send this page to an Android friend</button></p>
+    <p class="bd-alt">Prefer not to join? <a href="https://github.com/sagarchive/airmouse/releases/latest/download/AirMouse.apk">Download the APK</a>. APK installs don’t count toward the 12 testers.</p>
+  </div>
+</dialog>
+
+<script src="icons.js"></script>
+<script src="core.js"></script>
+<script src="phone.js"></script>
+<script src="phone-screens.js"></script>
+<script src="scene.js"></script>
+<script src="playground.js"></script>
+<script src="mobile.js"></script>
+<script src="main.js" defer></script>
+<script src="story.js" defer></script>
 </body>
 </html>

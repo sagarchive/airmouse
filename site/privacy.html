@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirMouse privacy policy</title>
+<meta name="description" content="AirMouse collects nothing. No account, no internet permission, no analytics, no ads. What the app and this website store, and what they do not.">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="preload" href="fonts/roboto-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<style>
+  .pol { padding: 48px 0 96px; }
+  .pol h1 { margin: 0 0 16px; font-size: clamp(40px, 4.5vw, 64px); line-height: 1.02; letter-spacing: -.04em; font-weight: 700; }
+  .pol .meta { font: 500 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mut); margin: 0 0 32px; }
+  .pol .sum { font-size: 22px; line-height: 1.4; max-width: 40ch; margin: 0 0 48px; }
+  .pol h2 { margin: 48px 0 16px; font-size: 24px; letter-spacing: -.02em; line-height: 1.15; }
+  .pol p, .pol li { color: var(--mut); max-width: 68ch; }
+  .pol p { margin: 0 0 16px; } .pol ul { margin: 0 0 16px; padding-left: 20px; } .pol li { margin-bottom: 8px; }
+  .pol b, .pol strong { color: var(--ink); font-weight: 600; }
+  .pol .spec { margin: 16px 0 0; } .pol .spec th { width: 28%; }
+  .pol .spec td:last-child { text-align: left; white-space: normal; padding-right: 0; }
+  .pol .spec td:nth-child(2) { color: var(--ink); }
+  @media (max-width: 860px) { .pol { padding: 32px 0 48px; } .pol .sum { font-size: 20px; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the policy</a>
+<header class="top">
+  <a class="brand" href="./">AirMouse</a>
+  <p class="top-note"><a href="./">Back to the demo</a></p>
+  <nav class="top-cta" aria-label="Get the app"><a class="btn-sm" href="https://github.com/sagarchive/airmouse/releases/latest/download/AirMouse.apk">Download the APK</a></nav>
+</header>
+
+<main id="main" class="pol wrap">
+  <h1>Privacy policy</h1>
+  <p class="meta">Last updated 10 December 2026</p>
+  <p class="sum">AirMouse collects nothing. The app cannot reach the internet, and this website has no analytics or cookies.</p>
+
+  <h2>The app</h2>
+  <ul>
+    <li><strong>No account.</strong> There is no sign-in, no profile and no email address to give.</li>
+    <li><strong>No internet.</strong> The manifest declares no network permission, so Android does not let the app connect to any server. You can check it in the <a href="https://github.com/sagarchive/airmouse/blob/main/android/app/src/main/AndroidManifest.xml">source</a>.</li>
+    <li><strong>No analytics, ads, crash reporting or tracking</strong>, and no library that does any of that.</li>
+    <li><strong>Bluetooth</strong> is used only to act as a mouse, keyboard and remote for computers you pair yourself. What you type and every movement go straight to that computer and nowhere else.</li>
+    <li><strong>Stored on your phone:</strong> your settings (speeds, layouts, shortcuts) and the last computer you used. Nothing leaves the phone, and uninstalling the app deletes it.</li>
+  </ul>
+
+  <h2>Permissions the app asks for</h2>
+  <table class="spec">
+    <tbody>
+      <tr><th scope="row">Nearby devices</th><td>Bluetooth connect and advertise</td><td>To appear in your computer’s Bluetooth list, pair, and send input. On Android 11 and older the same job uses the older Bluetooth permissions.</td></tr>
+      <tr><th scope="row">Vibrate</th><td>Haptic feedback</td><td>A short buzz on clicks and gestures. It can be turned off in Settings.</td></tr>
+      <tr><th scope="row">Notifications</th><td>Connected-device service</td><td>Android requires a notification while the app keeps the computer connected in the background. It shows the computer’s name or a short connection status, and a Disconnect button.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>This website</h2>
+  <ul>
+    <li>No cookies, no analytics, no ads, no tracking pixels, and no third-party scripts, fonts or embeds. Everything on the page is served from the same address.</li>
+    <li>The demo runs entirely in your browser. Nothing you do in it is sent anywhere.</li>
+    <li>The demo’s clipboard button reads your clipboard only when you press it and your browser allows it. The text stays on the page and is not stored or sent.</li>
+    <li>The beta dialog remembers which steps you ticked in your browser’s session storage, which clears when you close the tab.</li>
+    <li>The site is hosted on GitHub Pages. GitHub may log requests such as your IP address under its own <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>. We do not receive those logs.</li>
+  </ul>
+
+  <h2>Joining the beta</h2>
+  <p>The closed test runs on Google Play. You join through a Google Group and Google’s testing page, with your own Google account. Google handles those accounts under its <a href="https://policies.google.com/privacy">privacy policy</a>. As with any Google Group, the group’s owners can see the email addresses of its members. We use them to run the test and for nothing else.</p>
+
+  <h2>Children</h2>
+  <p>AirMouse is not aimed at children, and it collects no data from anyone, including children.</p>
+
+  <h2>Changes and questions</h2>
+  <p>If this policy changes, the new version goes on this page with a new date, and the app’s behaviour changes in the open-source code first. Questions: open an issue on the <a href="https://github.com/sagarchive/airmouse/issues">repository</a>. A short version lives in <a href="https://github.com/sagarchive/airmouse/blob/main/PRIVACY.md">PRIVACY.md</a>.</p>
+</main>
+
+<footer class="foot">
+  <p>AirMouse is open source under the GPL-3.0 licence. <a href="privacy.html">Privacy policy</a> · <a href="https://github.com/sagarchive/airmouse">GitHub</a></p>
+</footer>
+</body>
+</html>

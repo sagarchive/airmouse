@@ -1,0 +1,55 @@
+/* The opening story: one red cursor, one big line per screen, then a red takeover that hands over to the demo.
+   Without JS or with reduced motion it is a plain stack of four screens. */
+.story { position: relative; background: var(--bg); }
+.beat { padding: 96px 6vw; display: flex; flex-direction: column; justify-content: center; min-height: 70vh; }
+.beat .eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mut); margin: 0 0 24px; }
+.big { margin: 0; font-size: clamp(48px, 10.5vw, 180px); line-height: .92; letter-spacing: -.055em; font-weight: 700; }
+.bl { display: block; overflow: hidden; padding: .04em 0 .1em; margin: -.04em 0 -.1em; }
+.bl > span { display: block; }
+.beat .sub { margin: 32px 0 0; max-width: 36ch; font-size: clamp(16px, 1.6vw, 22px); line-height: 1.4; color: var(--mut); }
+.cue { display: none; }
+.b4 { background: var(--acc); color: #0b0b0b; }
+.b4 .sub { color: #0b0b0b; max-width: 34ch; }
+.b4-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; margin-top: 32px; }
+.story-cta { min-height: var(--ctl-h); padding: 0 24px; background: #0b0b0b; color: var(--ink); border: 0; font: 600 14px var(--font); cursor: pointer; transition: transform var(--d1) var(--e-out), background-color var(--d1), color var(--d1); }
+.story-cta:hover, .story-cta.aim { background: var(--ink); color: #0b0b0b; } .story-cta:active { transform: scale(.97); }
+.story-cta:focus-visible, .story-link:focus-visible { outline-color: #0b0b0b; }
+.story-link { display: inline-flex; align-items: center; min-height: 44px; color: #0b0b0b; font-weight: 600; text-underline-offset: 4px; }
+.mt { display: none; }
+.inkclip { position: absolute; inset: 0; z-index: 5; pointer-events: none; clip-path: inset(100% 0 0 0); }
+.inkclip .cur { fill: #0b0b0b; }
+
+/* pinned: a tall track with a sticky stage, driven by story.js */
+.story-on { height: 500vh; }
+.story-on .stage { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+.story-on .mt { display: block; position: absolute; inset: 0; }
+.story-on .beat { position: absolute; inset: 0; padding: 0 6vw 12vh; justify-content: flex-end; min-height: 0; background: none; pointer-events: none; }
+.story-on .b4 { background: none; } .story-on .b4 > * { pointer-events: auto; }
+.story-on .bl > span { transform: translateY(110%); }
+.story-on .b1 .bl > span { animation: lineup 900ms var(--e-out) backwards; } .story-on .b1 .bl:nth-child(2) > span { animation-delay: 90ms; }
+@keyframes lineup { from { transform: translateY(110%); } }
+.story-on .b1 .eyebrow, .story-on .b1 .sub { animation: fadein 600ms var(--e-out) 350ms backwards; } @keyframes fadein { from { opacity: 0; } }
+.story-on .cue { display: block; position: absolute; left: 6vw; bottom: 4vh; margin: 0; font: 500 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mut); }
+.story-on .b2 { justify-content: center; padding-bottom: 0; } .story-on .b3 { justify-content: flex-start; padding: 14vh 6vw 0; }
+
+.cur { position: absolute; left: 0; top: 0; fill: var(--acc); transform-origin: 13.6% 9.1%; will-change: transform; pointer-events: none; }
+.rings i { position: absolute; left: 0; top: 0; border: 2px solid var(--acc); opacity: 0; pointer-events: none; }
+.wirewrap { position: absolute; left: 0; right: 0; top: 68%; height: 0; opacity: 0; }
+.nd { position: absolute; top: 0; transform: translateY(-50%); border: 2px solid var(--ink); padding: 16px 20px; font-size: clamp(20px, 3vw, 40px); font-weight: 700; letter-spacing: -.03em; line-height: 1; background: var(--bg); }
+.nd small { display: block; margin-top: 8px; font: 500 12px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
+.nd-a { left: 6vw; } .nd-b { right: 6vw; }
+.wl { position: absolute; top: -1px; height: 2px; background: var(--acc); transform: scaleX(0); transform-origin: 0 50%; }
+.slab { position: absolute; inset: 0; background: var(--acc); transform: translateY(101%); }
+
+/* the floating pill */
+.pill { position: fixed; left: 50%; bottom: 16px; z-index: 90; display: flex; align-items: stretch; background: #0b0b0b; border: 1px solid var(--line-strong); transform: translateX(-50%); transition: transform var(--d2) var(--e-out); }
+.pill.off { transform: translate(-50%, 150%); }
+.pill-brand { display: flex; align-items: center; gap: 8px; min-height: var(--ctl-h); padding: 0 16px; font: 600 14px var(--font); color: var(--ink); text-decoration: none; }
+.pill-brand img { display: block; }
+.pill-join { position: relative; overflow: hidden; isolation: isolate; min-height: var(--ctl-h); padding: 0 16px; background: var(--acc); color: #0b0b0b; border: 0; font: 600 14px var(--font); cursor: pointer; }
+.pill-join::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #fff; transform: scaleX(0); transform-origin: 0 50%; transition: transform var(--d2) var(--e-out); }
+.pill-join:hover::before { transform: scaleX(1); }
+.pill-join:focus-visible { outline-color: var(--ink); }
+
+@media (max-width: 700px) { .story-on { height: 340vh; } .beat { padding: 64px 20px; } .story-on .beat { padding: 0 20px 14vh; } .story-on .b3 { padding: 14vh 20px 0; } .big { font-size: clamp(44px, 14vw, 90px); } .cue { left: 20px !important; } }
+@media (prefers-reduced-motion: reduce) { .pill { transition: none; } .pill-join::before { transition: none; } }
