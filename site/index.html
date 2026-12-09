@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirMouse: your Android phone as a Bluetooth mouse, trackpad and keyboard</title>
+<meta name="description" content="Use an Android phone as a Bluetooth mouse, trackpad, keyboard and slide remote for macOS, Windows and Linux. Nothing to install on the computer. Free, open source, no ads, no account.">
+<style>
+  :root { --bg:#ffffff; --ink:#111111; --mut:#555555; --link:#b42318; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#000000; --ink:#f2f2f2; --mut:#a3a3a3; --link:#ff8a75; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:18px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:48px 20px 24px; }
+  h1 { font-size:32px; line-height:1.2; margin:0 0 16px; }
+  h2 { font-size:22px; line-height:1.3; margin:48px 0 12px; }
+  h3 { font-size:18px; margin:24px 0 4px; }
+  p, ol, ul { margin:0 0 12px; }
+  ol, ul { padding-left:24px; }
+  li { margin-bottom:8px; }
+  .muted { color:var(--mut); }
+  a { color:var(--link); }
+  .btns { display:flex; flex-wrap:wrap; gap:12px; margin:28px 0 12px; }
+  /* 56px tall and full width on a phone, so a thumb hits them easily */
+  .btn { display:block; min-height:56px; padding:15px 24px; border:2px solid var(--ink); color:var(--ink); text-decoration:none; font-weight:700; text-align:center; flex:1 1 240px; }
+  .btn.primary { background:var(--ink); color:var(--bg); }
+  .btn:focus-visible { outline:3px solid var(--link); outline-offset:2px; }
+  footer { max-width:640px; margin:0 auto; padding:24px 20px 56px; font-size:15px; color:var(--mut); }
+</style>
+</head>
+<body>
+<main>
+
+  <h1>Use your Android phone as the mouse, trackpad and keyboard for your computer</h1>
+  <p class="muted">You pair it once over Bluetooth. Nothing needs installing on the computer, and it works with macOS, Windows and Linux.</p>
+
+  <div class="btns">
+    <a class="btn primary" href="https://github.com/sagarchive/airmouse/releases/latest/download/AirMouse.apk">Download the Android app</a>
+    <a class="btn" href="https://play.google.com/apps/testing/dev.airmouse">Join the test on Google Play</a>
+  </div>
+  <p class="muted">It is free, has no ads and needs no account. The source code is on <a href="https://github.com/sagarchive/airmouse">GitHub</a>.</p>
+
+  <h2>Why it exists</h2>
+  <p>Most phone-as-mouse apps need a helper program on the computer, an account, or ads. That rules them out on a work laptop, a school machine, or any computer where you cannot install software.</p>
+  <p>AirMouse pairs over Bluetooth as an ordinary mouse and keyboard instead. The computer sees standard hardware, so there is nothing to install, no Wi-Fi network to share and no permission to grant on the computer.</p>
+
+  <h2>When it helps</h2>
+  <h3>Presenting from across the room</h3>
+  <p>Move to the next or previous slide from wherever you are standing, and blank the screen with one tap.</p>
+  <h3>Using a computer from the couch</h3>
+  <p>Type and move the pointer on a computer connected to a TV, without getting up.</p>
+  <h3>Working at a desk with no trackpad</h3>
+  <p>Use the phone as the trackpad when a mouse is out of reach.</p>
+
+  <h2>What it does</h2>
+  <ul>
+    <li>A trackpad with laptop-style gestures: two-finger scroll that keeps coasting, pinch to zoom, and three-finger swipes to switch desktops.</li>
+    <li>An air mouse mode, where waving the phone moves the cursor through its gyroscope.</li>
+    <li>A keyboard with modifier and shortcut keys, US, UK and German layouts, and a button that types whatever is on the phone's clipboard.</li>
+    <li>A slide remote with a talk timer and a pointer, and a media remote with volume, brightness and track keys.</li>
+    <li>Speed sliders, a left-handed mode, a choice of scroll button or strip, and settings kept separately for each computer.</li>
+    <li>Automatic reconnection after the computer sleeps, and a link that survives locking the phone.</li>
+  </ul>
+
+  <h2>Open source</h2>
+  <p>AirMouse is released under the GPL-3.0 licence. It uses no libraries beyond the Android SDK, and it has no network permission, so it cannot send anything off your phone. You can read the code, build it yourself and report problems on <a href="https://github.com/sagarchive/airmouse">GitHub</a>.</p>
+
+  <h2>How to set it up</h2>
+  <ol>
+    <li>Install the app on your Android phone.</li>
+    <li>Pair the phone with your computer in the computer's Bluetooth settings.</li>
+    <li>Open AirMouse, choose the computer, and tell it whether that computer runs macOS, Windows or Linux so the shortcuts match.</li>
+  </ol>
+
+  <h2>What it cannot do</h2>
+  <p>It does not control a TV by itself or work as a game controller. It needs an Android phone running Android 9 or newer, and the computer must accept Bluetooth keyboards and mice, which almost all do.</p>
+
+  <h2>Privacy</h2>
+  <p>AirMouse keeps your settings on the phone and has no account, ads or tracking. The full text is in the <a href="https://github.com/sagarchive/airmouse/blob/main/PRIVACY.md">privacy policy</a>.</p>
+
+</main>
+<footer>
+  AirMouse is open source under the GPL-3.0 licence. The code is on <a href="https://github.com/sagarchive/airmouse">GitHub</a>.
+</footer>
+</body>
+</html>
